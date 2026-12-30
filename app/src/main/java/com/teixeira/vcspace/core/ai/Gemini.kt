@@ -244,9 +244,10 @@ object Gemini {
                 .build()
 
             val body = executeRequest(request)
-            val parsed = json.decodeFromString<ListModelsResponse>(body)
-            allModels += parsed.models.mapNotNull { it.name?.removePrefix("models/") }
-            pageToken = parsed.nextPageToken?.takeIf { it.isNotBlank() }
+            (val models, val nextPageToken) = json.decodeFromString<ListModelsResponse>(body)
+
+            allModels += models.mapNotNull { it.name?.removePrefix("models/") }
+            pageToken = nextPageToken?.takeIf { it.isNotBlank() }
         } while (pageToken != null)
 
         allModels
