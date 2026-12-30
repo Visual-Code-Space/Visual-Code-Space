@@ -1,29 +1,46 @@
-@file:Suppress("UnstableApiUsage")
-
 pluginManagement {
   repositories {
-    gradlePluginPortal()
-    google()
+    google {
+      content {
+        includeGroupByRegex("com\\.android.*")
+        includeGroupByRegex("com\\.google.*")
+        includeGroupByRegex("androidx.*")
+      }
+    }
     mavenCentral()
-    maven("https://cache-redirector.jetbrains.com/kotlin.bintray.com/kotlin-plugin")
+    gradlePluginPortal()
   }
 }
 
-//plugins {
-//  id("org.gradle.toolchains.foojay-resolver-convention") version "0.8.0"
-//}
+plugins {
+  id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+}
 
 dependencyResolutionManagement {
   repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
   repositories {
     google()
     mavenCentral()
-    maven { url = uri("https://s01.oss.sonatype.org/content/repositories/snapshots/") }
-    maven { url = uri("https://oss.sonatype.org/content/repositories/snapshots/") }
-    maven { url = uri("https://jitpack.io") }
+    maven("https://central.sonatype.com/repository/maven-snapshots/") {
+      mavenContent { snapshotsOnly() }
+    }
+    maven("https://jitpack.io") {
+      content {
+        includeGroupByRegex("com\\.github\\..*")
+      }
+    }
   }
 }
 
+enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
+
 rootProject.name = "VCSpace"
 
-include(":app", ":core:common", ":core:resources", ":feature:editor", ":feature:preferences", ":feature:monaco-editor", ":feature:plugins")
+include(
+  ":app",
+  ":core:common",
+  ":core:resources",
+  ":feature:editor",
+  ":feature:preferences",
+  ":feature:plugins",
+)

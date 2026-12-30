@@ -23,13 +23,14 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.SheetValue.Expanded
 import androidx.compose.material3.SheetValue.Hidden
+import androidx.compose.material3.SheetValue.PartiallyExpanded
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -54,27 +55,18 @@ fun rememberSheetState(
     initialValue: SheetValue = Hidden,
     skipHiddenState: Boolean = false,
 ): SheetState {
-    val density = LocalDensity.current
-    return rememberSaveable(
-        skipPartiallyExpanded,
-        confirmValueChange,
-        skipHiddenState,
-        saver =
-            SheetState.Saver(
-                skipPartiallyExpanded = skipPartiallyExpanded,
-                confirmValueChange = confirmValueChange,
-                density = density,
-                skipHiddenState = skipHiddenState,
-            )
-    ) {
-        SheetState(
-            skipPartiallyExpanded,
-            density,
-            initialValue,
-            confirmValueChange,
-            skipHiddenState,
-        )
+    val values = when {
+        skipPartiallyExpanded && skipHiddenState -> setOf(Expanded)
+        skipPartiallyExpanded -> setOf(Hidden, Expanded)
+        skipHiddenState -> setOf(PartiallyExpanded, Expanded)
+        else -> setOf(Hidden, PartiallyExpanded, Expanded)
     }
+
+    return rememberBottomSheetState(
+        initialValue = initialValue,
+        enabledValues = values,
+        confirmValueChange = confirmValueChange
+    )
 }
 
 @Composable

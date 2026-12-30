@@ -15,7 +15,6 @@
 
 package com.teixeira.vcspace.ui.screens.editor.components
 
-import android.view.View
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,14 +33,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import com.itsvks.monaco.MonacoEditor
 import com.teixeira.vcspace.core.settings.Settings.Editor.rememberSymbols
 import com.teixeira.vcspace.ui.extensions.blend
 import com.teixeira.vcspace.ui.screens.editor.components.view.CodeEditorView
 
 @Composable
 fun Symbols(
-    editor: View,
+    editor: CodeEditorView,
     modifier: Modifier = Modifier
 ) {
     val symbol by rememberSymbols()
@@ -59,16 +57,12 @@ fun Symbols(
                     .clip(MaterialTheme.shapes.small)
                     .clickable(
                         onClick = {
-                            if (editor is MonacoEditor) {
-                                editor.dispatchKey(item.toString())
-                            } else if (editor is CodeEditorView) {
-                                val cursor = editor.editor.cursor
-                                editor.editor.text.insert(
-                                    cursor.rightLine,
-                                    cursor.rightColumn,
-                                    item.toString()
-                                )
-                            }
+                            val cursor = editor.editor.cursor
+                            editor.editor.text.insert(
+                                cursor.rightLine,
+                                cursor.rightColumn,
+                                item.toString()
+                            )
                         },
                         role = Role.Button
                     )

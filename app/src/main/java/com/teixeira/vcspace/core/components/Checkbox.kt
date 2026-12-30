@@ -22,15 +22,12 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.selection.triStateToggleable
 import androidx.compose.material3.CheckboxColors
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LocalUseFallbackRippleImplementation
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -76,10 +73,7 @@ fun TriStateCheckbox(
                 enabled = enabled,
                 role = Role.Checkbox,
                 interactionSource = interactionSource,
-                indication = rippleOrFallbackImplementation(
-                    bounded = false,
-                    radius = size
-                )
+                indication = ripple(bounded = false, radius = size)
             )
         } else {
             Modifier
@@ -89,32 +83,17 @@ fun TriStateCheckbox(
         value = state,
         modifier =
             modifier
-              .then(
-                if (onClick != null) {
-                  Modifier.minimumInteractiveComponentSize()
-                } else {
-                  Modifier
-                }
-              )
-              .then(toggleableModifier),
+                .then(
+                    if (onClick != null) {
+                        Modifier.minimumInteractiveComponentSize()
+                    } else {
+                        Modifier
+                    }
+                )
+                .then(toggleableModifier),
         colors = colors,
         size = size
     )
-}
-
-@Suppress("DEPRECATION_ERROR")
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun rippleOrFallbackImplementation(
-    bounded: Boolean = true,
-    radius: Dp = Dp.Unspecified,
-    color: Color = Color.Unspecified
-): Indication {
-    return if (LocalUseFallbackRippleImplementation.current) {
-        androidx.compose.material.ripple.rememberRipple(bounded, radius, color)
-    } else {
-        ripple(bounded, radius, color)
-    }
 }
 
 @Composable
@@ -165,8 +144,8 @@ private fun CheckboxImpl(
     val borderColor = colors.borderColor(enabled, value)
     Canvas(
         modifier
-          .wrapContentSize(Alignment.Center)
-          .requiredSize(size)
+            .wrapContentSize(Alignment.Center)
+            .requiredSize(size)
     ) {
         val strokeWidthPx = floor(StrokeWidth.toPx())
         drawBox(

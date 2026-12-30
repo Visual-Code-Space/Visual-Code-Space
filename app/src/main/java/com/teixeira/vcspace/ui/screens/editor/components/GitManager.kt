@@ -72,7 +72,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.blankj.utilcode.util.ToastUtils
-import com.teixeira.vcspace.activities.Editor.LocalEditorDrawerNavController
+import com.teixeira.vcspace.activities.Editor.LocalDrawerNavController
 import com.teixeira.vcspace.app.drawables
 import com.teixeira.vcspace.app.strings
 import com.teixeira.vcspace.compose.clipUrl
@@ -107,7 +107,7 @@ fun GitManager(
 ) {
     val scope = rememberCoroutineScope()
     val toastHostState = LocalToastHostState.current
-    val navController = LocalEditorDrawerNavController.current
+    val navController = LocalDrawerNavController.current
 
     val isGitRepo by fileExplorerViewModel.isGitRepo.collectAsStateWithLifecycle()
     val openedFolder by fileExplorerViewModel.openedFolder.collectAsStateWithLifecycle()

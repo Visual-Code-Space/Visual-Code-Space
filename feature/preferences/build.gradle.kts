@@ -1,28 +1,20 @@
 plugins {
-    id("com.android.library")
-    id("kotlin-android")
+    alias(libs.plugins.android.library)
 }
 
 android {
     namespace = "com.teixeira.vcspace.preferences"
 
-    buildTypes {
-        release {
-            isMinifyEnabled = false
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
-        }
+    buildFeatures {
+        viewBinding = true
     }
-
-    buildFeatures { viewBinding = true }
 }
 
 dependencies {
+    implementation(projects.core.common)
+    implementation(projects.core.resources)
+
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.preference)
     implementation(libs.google.material)
-    implementation(project(":core:common"))
-    implementation(project(":core:resources"))
 }

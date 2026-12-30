@@ -37,7 +37,7 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
-import com.teixeira.vcspace.activities.Editor.LocalEditorDrawerNavController
+import com.teixeira.vcspace.activities.Editor.LocalDrawerNavController
 import com.teixeira.vcspace.activities.SettingsActivity
 import com.teixeira.vcspace.activities.TerminalActivity
 import com.teixeira.vcspace.app.drawables
@@ -71,7 +71,7 @@ fun NavRail(
     )
 
     val context = LocalContext.current
-    val navController = LocalEditorDrawerNavController.current
+    val navController = LocalDrawerNavController.current
 
     NavigationRail(
         modifier = modifier.widthIn(max = 60.dp)

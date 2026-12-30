@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.DriveFileRenameOutline
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,7 +49,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.blankj.utilcode.util.ClipboardUtils
-import com.teixeira.vcspace.activities.Editor.LocalEditorDrawerNavController
+import com.teixeira.vcspace.activities.Editor.LocalDrawerNavController
 import com.teixeira.vcspace.activities.Editor.LocalEditorDrawerState
 import com.teixeira.vcspace.app.strings
 import com.teixeira.vcspace.compose.ui.filetree.FileTreeView
@@ -70,7 +72,6 @@ import com.teixeira.vcspace.ui.screens.editor.components.drawer.NavRail
 import com.teixeira.vcspace.ui.screens.editor.components.drawer.OpenFolderActions
 import com.teixeira.vcspace.ui.screens.file.FileExplorerViewModel
 import com.teixeira.vcspace.utils.ApkInstaller
-import kiwi.orbit.compose.ui.controls.Text
 import kotlinx.coroutines.launch
 import org.greenrobot.eventbus.EventBus
 
@@ -81,8 +82,9 @@ fun EditorDrawerSheet(
     gitViewModel: GitViewModel = viewModel()
 ) {
     val context = LocalContext.current
+    val res = LocalResources.current
     val drawerState = LocalEditorDrawerState.current
-    val navController = LocalEditorDrawerNavController.current
+    val navController = LocalDrawerNavController.current
     val scope = rememberCoroutineScope()
     var selectedItem by remember { mutableIntStateOf(0) }
     var title by remember { mutableStateOf("Files") }
@@ -101,12 +103,12 @@ fun EditorDrawerSheet(
         when (destination.route) {
             EditorDrawerScreens.FileExplorer::class.qualifiedName -> {
                 selectedItem = 0
-                title = context.getString(string.files)
+                title = res.getString(string.files)
             }
 
             EditorDrawerScreens.GitManager::class.qualifiedName -> {
                 selectedItem = 1
-                title = context.getString(string.git)
+                title = res.getString(string.git)
             }
         }
     }
@@ -125,7 +127,7 @@ fun EditorDrawerSheet(
             )
 
             NavHost(
-                navController = LocalEditorDrawerNavController.current,
+                navController = LocalDrawerNavController.current,
                 startDestination = EditorDrawerScreens.FileExplorer
             ) {
                 composable<EditorDrawerScreens.FileExplorer> {

@@ -340,5 +340,16 @@
     <string name="generating_code">Generating code…</string>
     <string name="tell_me_what_you_want_to_generate">Tell me what you want to generate…</string>
 
+    <string name="ai_settings_category">AI</string>
+    <string name="gemini_api_key_title">Gemini API Key</string>
+    <string name="gemini_api_key_summary_not_set">Not configured. Tap to add your API key.</string>
+    <string name="gemini_api_key_summary_set">Saved securely (%1$s)</string>
+    <string name="gemini_api_key_dialog_message">Enter your Google Gemini API key. It is stored encrypted on this device.</string>
+    <string name="gemini_api_key_label">API key</string>
+    <string name="gemini_api_key_not_set">Gemini API key is not configured. Please add it in Settings &gt; General.</string>
+    <string name="clear">Clear</string>
+    <string name="show">Show</string>
+    <string name="hide">Hide</string>
+
     <string name="open_source_licences">Open Source Licences</string>
 </resources>

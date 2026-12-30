@@ -43,8 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.google.ai.client.generativeai.type.GenerateContentResponse
-import com.google.ai.client.generativeai.type.asTextOrNull
+import com.teixeira.vcspace.core.ai.GenerateContentResponse
 import dev.jeziellago.compose.markdowntext.MarkdownText
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -56,7 +55,7 @@ fun AiResponseSheet(
     modifier: Modifier = Modifier,
     subtitle: (@Composable () -> Unit)? = null,
 ) {
-    val text = response.candidates[0].content.parts[0].asTextOrNull().toString()
+    val text = response.text
     val usageMetadata = response.usageMetadata
 
     var showUsageMetadata by remember { mutableStateOf(false) }
@@ -112,7 +111,7 @@ fun AiResponseSheet(
             }
 
             MarkdownText(
-                markdown = text,
+                markdown = text.orEmpty(),
                 isTextSelectable = true
             )
         }

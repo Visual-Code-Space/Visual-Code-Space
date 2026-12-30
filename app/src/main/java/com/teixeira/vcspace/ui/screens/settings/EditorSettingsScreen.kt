@@ -15,7 +15,6 @@
 
 package com.teixeira.vcspace.ui.screens.settings
 
-import android.app.DownloadManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -28,11 +27,9 @@ import androidx.compose.material.icons.automirrored.filled.FormatIndentDecrease
 import androidx.compose.material.icons.automirrored.filled.FormatIndentIncrease
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.WrapText
-import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.DataArray
 import androidx.compose.material.icons.filled.Expand
 import androidx.compose.material.icons.filled.FontDownload
-import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Save
@@ -44,23 +41,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastRoundToInt
-import androidx.core.net.toFile
-import androidx.core.net.toUri
-import com.blankj.utilcode.util.ToastUtils
-import com.itsvks.monaco.MonacoEditor
-import com.teixeira.vcspace.app.MONACO_EDITOR_ARCHIVE
 import com.teixeira.vcspace.core.settings.Settings.Editor.COLOR_SCHEME
-import com.teixeira.vcspace.core.settings.Settings.Editor.CURRENT_EDITOR
 import com.teixeira.vcspace.core.settings.Settings.Editor.DELETE_INDENT_ON_BACKSPACE
 import com.teixeira.vcspace.core.settings.Settings.Editor.DELETE_LINE_ON_BACKSPACE
 import com.teixeira.vcspace.core.settings.Settings.Editor.EDITOR_TEXT_ACTION_WINDOW_EXPAND_THRESHOLD
@@ -75,7 +62,6 @@ import com.teixeira.vcspace.core.settings.Settings.Editor.SYMBOLS
 import com.teixeira.vcspace.core.settings.Settings.Editor.USE_TAB
 import com.teixeira.vcspace.core.settings.Settings.Editor.WORD_WRAP
 import com.teixeira.vcspace.core.settings.Settings.Editor.rememberColorScheme
-import com.teixeira.vcspace.core.settings.Settings.Editor.rememberCurrentEditor
 import com.teixeira.vcspace.core.settings.Settings.Editor.rememberDeleteIndentOnBackspace
 import com.teixeira.vcspace.core.settings.Settings.Editor.rememberDeleteLineOnBackspace
 import com.teixeira.vcspace.core.settings.Settings.Editor.rememberEditorTextActionWindowExpandThreshold
@@ -92,28 +78,19 @@ import com.teixeira.vcspace.core.settings.Settings.Editor.rememberWordWrap
 import com.teixeira.vcspace.core.settings.Settings.EditorTabs.AUTO_SAVE
 import com.teixeira.vcspace.core.settings.Settings.EditorTabs.rememberAutoSave
 import com.teixeira.vcspace.resources.R
-import com.teixeira.vcspace.utils.runOnUiThread
-import kotlinx.coroutines.launch
 import me.zhanghai.compose.preference.listPreference
-import me.zhanghai.compose.preference.preference
 import me.zhanghai.compose.preference.preferenceCategory
 import me.zhanghai.compose.preference.sliderPreference
 import me.zhanghai.compose.preference.switchPreference
 import me.zhanghai.compose.preference.textFieldPreference
-import java.io.File
-import kotlin.concurrent.thread
 
 @Composable
 fun EditorSettingsScreen(
     onNavigateUp: () -> Unit,
-    onNavigateToMonacoEditorSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    val uriHandler = LocalUriHandler.current
-    val coroutineScope = rememberCoroutineScope()
+    val res = LocalResources.current
 
-    val currentEditor = rememberCurrentEditor()
     val showInputMethodPickerAtStart = rememberShowInputMethodPickerAtStart()
 
     val fontSize = rememberFontSize()
@@ -129,54 +106,6 @@ fun EditorSettingsScreen(
     val deleteLineOnBackspace = rememberDeleteLineOnBackspace()
     val deleteIndentOnBackspace = rememberDeleteIndentOnBackspace()
     val editorTextActionWindowExpandThreshold = rememberEditorTextActionWindowExpandThreshold()
-
-    LaunchedEffect(currentEditor.value) {
-        if (currentEditor.value.lowercase() == "monaco") {
-            val internal = File(context.filesDir, "monaco-editor-main")
-
-            if (internal.exists().not()) {
-                runOnUiThread { ToastUtils.showShort("Downloading Monaco editor...") }
-                val id = MonacoEditor.downloadMonaco(context, MONACO_EDITOR_ARCHIVE)
-                val downloadManager = context.getSystemService(DownloadManager::class.java)
-                val query = DownloadManager.Query().setFilterById(id)
-
-                thread {
-                    var downloading = true
-
-                    while (downloading) {
-                        val cursor = downloadManager.query(query)
-
-                        if (cursor != null && cursor.moveToFirst()) {
-                            val status =
-                                cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
-                            downloading =
-                                status == DownloadManager.STATUS_RUNNING || status == DownloadManager.STATUS_PAUSED || status == DownloadManager.STATUS_PENDING
-
-                            if (status == DownloadManager.STATUS_SUCCESSFUL) {
-                                downloading = false
-                                val filePath =
-                                    cursor.getString(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI))
-                                runOnUiThread { ToastUtils.showShort("Monaco editor downloaded successfully") }
-
-                                coroutineScope.launch {
-                                    MonacoEditor.doSetup(context, filePath.toUri().toFile())
-                                }
-                            } else if (status == DownloadManager.STATUS_FAILED) {
-                                downloading = false
-                                val reason =
-                                    cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
-                                runOnUiThread { ToastUtils.showShort("Monaco editor download failed: $reason") }
-                            }
-                        }
-
-                        cursor?.close()
-
-                        runCatching { Thread.sleep(1000) }
-                    }
-                }
-            }
-        }
-    }
 
     val autoSave = rememberAutoSave()
 
@@ -194,62 +123,6 @@ fun EditorSettingsScreen(
         preferenceCategory(
             key = "editor_category",
             title = { Text(text = stringResource(R.string.editor)) }
-        )
-
-        listPreference(
-            key = CURRENT_EDITOR.name,
-            title = { Text(text = "${stringResource(R.string.current_editor)} ($it)") },
-            summary = { Text(text = getEditorDescription(it)) },
-            rememberState = { currentEditor },
-            defaultValue = currentEditor.value,
-            values = listOf("Sora Editor", "Monaco Editor (deprecated)"),
-            valueToText = { AnnotatedString(it) },
-            icon = { Icon(Icons.Default.Code, contentDescription = null) },
-            modifier = Modifier
-                .clip(PreferenceShape.Top)
-                .background(backgroundColor)
-        )
-
-        if (currentEditor.value.lowercase() == "monaco") {
-            preference(
-                key = "monaco_settings",
-                title = { Text(text = "Monaco Editor Settings") },
-                summary = { Text(text = "Open Monaco editor settings.") },
-                onClick = onNavigateToMonacoEditorSettings,
-                icon = { Icon(Icons.Default.Code, contentDescription = null) },
-                modifier = Modifier
-                    .clip(PreferenceShape.Middle)
-                    .background(backgroundColor)
-            )
-        }
-
-        preference(
-            key = "keyboard_suggestion",
-            title = {
-                Text(
-                    text = when (currentEditor.value) {
-                        "Monaco" -> "Enhance Your Monaco Experience"
-                        else -> "Typing Tip"
-                    }
-                )
-            },
-            summary = {
-                Text(
-                    text = when (currentEditor.value) {
-                        "Monaco" -> "Consider using a keyboard with extra keys like Hacker's Keyboard for a more efficient coding workflow. (Click to learn more)"
-                        else -> "For optimal typing efficiency, explore keyboard customization options."
-                    }
-                )
-            },
-            onClick = {
-                if (currentEditor.value == "Monaco") {
-                    uriHandler.openUri("https://play.google.com/store/apps/details?id=org.pocketworkstation.pckeyboard")
-                }
-            },
-            icon = { Icon(Icons.Default.Keyboard, contentDescription = null) },
-            modifier = Modifier
-                .clip(PreferenceShape.Middle)
-                .background(backgroundColor)
         )
 
         switchPreference(
@@ -308,8 +181,8 @@ fun EditorSettingsScreen(
             rememberState = { fontFamily },
             defaultValue = fontFamily.value,
             values = listOf(
-                context.getString(R.string.pref_editor_font_value_firacode),
-                context.getString(R.string.pref_editor_font_value_jetbrains),
+                res.getString(R.string.pref_editor_font_value_firacode),
+                res.getString(R.string.pref_editor_font_value_jetbrains),
             ),
             icon = { Icon(Icons.Filled.TextFields, contentDescription = null) },
             modifier = Modifier
@@ -324,7 +197,7 @@ fun EditorSettingsScreen(
             rememberState = { colorScheme },
             defaultValue = colorScheme.value,
             values = listOf(
-                context.getString(R.string.pref_editor_colorscheme_value_followui),
+                res.getString(R.string.pref_editor_colorscheme_value_followui),
                 "Quietlight",
                 "Darcula",
                 "Abyss",
@@ -548,13 +421,5 @@ fun EditorSettingsScreen(
                 .clip(PreferenceShape.Alone)
                 .background(backgroundColor)
         )
-    }
-}
-
-private fun getEditorDescription(editorName: String): String {
-    return when (editorName.substringBefore(" ").lowercase()) {
-        "sora" -> "Prioritizes stability for a smooth editing experience."
-        "monaco" -> "Offers more advanced features, but may be less stable. Some settings may not be fully supported."
-        else -> ""
     }
 }

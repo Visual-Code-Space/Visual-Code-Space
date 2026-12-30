@@ -1,68 +1,47 @@
 plugins {
-    id("com.android.library")
-    id("kotlin-android")
+    alias(libs.plugins.android.library)
+    alias(libs.plugins.kotlin.compose)
 }
 
 android {
     namespace = "com.vcspace.plugins"
 
     defaultConfig {
-        minSdk = 26
-
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         consumerProguardFiles("consumer-rules.pro")
     }
 
-    buildTypes {
-        release {
-            isMinifyEnabled = false
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
-        }
+    buildFeatures {
+        compose = true
     }
 }
 
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
-    implementation(libs.google.material)
-
-    implementation(libs.common.utilcode)
-
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
+
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
     implementation(libs.androidx.material.icons.extended)
+    implementation(libs.google.material)
+    debugImplementation(libs.androidx.ui.tooling)
+
+    implementation(libs.common.utilcode)
 
     testImplementation(libs.junit)
-
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
 }
 
 tasks.register<Copy>("copyJarToAssets") {
-    val sourceModuleName = "feature/plugins"
-    val targetModuleName = "app"
-    val jarFileName = "intermediates/full_jar/release/createFullJarRelease/full.jar"
-    val renamedFileName = "plugins-api.jar"
+    dependsOn("createFullJarRelease")
 
-    val sourceJar = file("$rootDir/$sourceModuleName/build/$jarFileName")
-
-    val destinationDir = file("$rootDir/$targetModuleName/src/main/assets/plugin")
-
-    from(sourceJar)
-    into(destinationDir)
-    rename { renamedFileName }
-
-    dependsOn("assembleRelease")
-
-    doFirst {
-        destinationDir.mkdirs()
-    }
+    from(layout.buildDirectory.file("intermediates/full_jar/release/createFullJarRelease/full.jar"))
+    into(rootProject.layout.projectDirectory.dir("app/src/main/assets/plugin"))
+    rename { "plugins-api.jar" }
 }

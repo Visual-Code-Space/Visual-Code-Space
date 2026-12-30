@@ -1,55 +1,76 @@
 [versions]
-android-tree-sitter = "4.3.1"
-androidsvg = "1.4"
-browser = "1.8.0"
-bsh = "3.0.0-SNAPSHOT"
-compose-markdown = "0.5.4"
-editor = "0.23.5"
-androidx-navigation = "2.8.5"
-generativeai = "0.9.0"
-konfetti-compose = "2.0.4"
-compose-preference-library = "1.1.1"
-kotlinx-coroutines = "1.10.1"
-kotlinx-serialization-json = "1.7.3"
-material-icons-extended = "1.7.6"
+agp = "9.6.0-rc01"
+kotlin = "2.5.0"
+
+annotation = "1.11.0"
+appcompat = "1.8.0"
+browser = "1.10.0"
+core = "1.20.0"
+desugar = "2.1.5"
+fragment = "1.9.2"
+lifecycle-runtime = "2.11.0"
+activity-compose = "1.13.1"
+compose-bom = "2026.12.00"
+material-icons-extended = "1.7.8"
+androidx-navigation = "2.10.2"
+preference = "1.2.1"
+datastore = "1.3.0"
+security-crypto = "1.1.0"
+webkit = "1.18.0"
+
+kotlinx-coroutines = "1.11.0"
+kotlinx-serialization = "1.13.0"
+
+guava = "33.8.0-jre"
+google-material = "1.14.0"
+accompanist = "0.37.3"
+
+okhttp = "5.5.1"
+retrofit = "3.0.0"
 nanohttpd = "2.3.1"
-navigation-compose = "2.8.6"
-okhttp = "4.12.0"
-lsp4j = "0.23.1"
-jgit = "7.0.0.202409031743-r"
-retrofit = "2.11.0"
-security-crypto = "1.1.0-alpha06"
-termux = "0.118.1"
+
+coil = "3.7.0"
+konfetti-compose = "2.2.0"
+compose-preference-library = "2.2.0" # Artifact renamed from 'library' to 'preference' in v2+
+compose-markdown = "0.7.3"
+aboutLibraries = "15.3.0" # 15.4.0-rc01 is available if you use release candidates
+androidsvg = "1.4"
+
+editor = "0.23.6" # 0.24.6 is available on GitHub/JitPack as pre-release
+android-tree-sitter = "4.3.3"
+jgit = "8.0.0.202612020050-r"
+lsp4j = "1.0.0"
+termux = "0.118.3" # 0.119.0-beta.3 is available on GitHub/JitPack
+termux-shared = "0.118.3"
+
+# Utilities & Scripting
+bsh = "3.0.0-SNAPSHOT"
+eventbus = "3.3.1"
+jsoup = "1.24.1"
+leakcanary = "2.14" # 3.0-alpha-9 is available
+utilcodex = "1.31.1"
 p7zip = "v1.7.2"
-lifecycle-runtime = "2.8.7"
-activity-compose = "1.10.1"
-kotlin = "2.0.20"
-compose-bom = "2025.02.00"
-termux-shared = "0.118.1"
-datastore = "1.1.1"
-accompanist = "0.36.0"
-coil = "3.0.3"
-aboutLibraries = "11.6.3"
-webkit = "1.12.1"
+
+# Testing
 junit = "4.13.2"
-junit-version = "1.2.1"
-espresso-core = "3.6.1"
-orbit = "0.39.0"
+junit-version = "1.3.0"
+espresso-core = "3.7.0"
+documentfile = "1.1.0"
 
 [libraries]
 
 # AndroidX
-androidx-annotation = { module = "androidx.annotation:annotation", version = "1.9.1" }
-androidx-appcompat = { module = "androidx.appcompat:appcompat", version = "1.7.0" }
+androidx-documentfile = { module = "androidx.documentfile:documentfile", version.ref = "documentfile" }
+androidx-annotation = { module = "androidx.annotation:annotation", version.ref = "annotation" }
+androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
 androidx-browser = { module = "androidx.browser:browser", version.ref = "browser" }
-androidx-core = { module = "androidx.core:core", version = "1.15.0" }
-androidx-core-ktx = { module = "androidx.core:core-ktx", version = "1.15.0" }
-androidx-desugar = { module = "com.android.tools:desugar_jdk_libs", version = "2.1.5" }
-androidx-fragment_ktx = { module = "androidx.fragment:fragment-ktx", version = "1.8.6" }
+androidx-core = { module = "androidx.core:core", version.ref = "core" }
+androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "core" }
+androidx-desugar = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugar" }
+androidx-fragment_ktx = { module = "androidx.fragment:fragment-ktx", version.ref = "fragment" }
 androidx-material-icons-extended = { module = "androidx.compose.material:material-icons-extended", version.ref = "material-icons-extended" }
-androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigation-compose" }
-androidx-navigation-safe-args-gradle-plugin = { module = "androidx.navigation:navigation-safe-args-gradle-plugin", version.ref = "androidx-navigation" }
-androidx-preference = { module = "androidx.preference:preference", version = "1.2.1" }
+androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "androidx-navigation" }
+androidx-preference = { module = "androidx.preference:preference", version.ref = "preference" }
 androidx-nav-fragment = { module = "androidx.navigation:navigation-fragment-ktx", version.ref = "androidx-navigation" }
 androidx-nav-ui = { module = "androidx.navigation:navigation-ui-ktx", version.ref = "androidx-navigation" }
 androidx-nav-dynamic_features = { module = "androidx.navigation:navigation-dynamic-features-fragment", version.ref = "androidx-navigation" }
@@ -58,33 +79,29 @@ androidx-security-crypto = { module = "androidx.security:security-crypto", versi
 androidx-webkit = { module = "androidx.webkit:webkit", version.ref = "webkit" }
 
 # Google
-google-generativeai = { module = "com.google.ai.client.generativeai:generativeai", version.ref = "generativeai" }
-google-guava = { module = "com.google.guava:guava", version = "33.3.1-jre" }
-google-gson = { module = "com.google.code.gson:gson", version = "2.11.0" }
-google-material = { module = "com.google.android.material:material", version = "1.12.0" }
+google-guava = { module = "com.google.guava:guava", version.ref = "guava" }
+google-material = { module = "com.google.android.material:material", version.ref = "google-material" }
 google-accompanist-permissions = { module = "com.google.accompanist:accompanist-permissions", version.ref = "accompanist" }
-google-accompanist-systemuicontroller = { module = "com.google.accompanist:accompanist-systemuicontroller", version.ref = "accompanist" }
 
 # Common
 common-editor = { module = "io.github.Rosemoe.sora-editor:editor", version.ref = "editor" }
 common-editor-lsp = { module = "io.github.Rosemoe.sora-editor:editor-lsp", version.ref = "editor" }
 common-editor-textmate = { module = "io.github.Rosemoe.sora-editor:language-textmate", version.ref = "editor" }
 common-editor-treesitter = { module = "io.github.Rosemoe.sora-editor:language-treesitter", version.ref = "editor" }
-common-eventbus = { module = "org.greenrobot:eventbus", version = "3.3.1" }
-common-jsoup = { module = "org.jsoup:jsoup", version = "1.18.1" }
-common-leakcanary = { module = "com.squareup.leakcanary:leakcanary-android", version = "2.13" }
-common-utilcode = { module = "com.blankj:utilcodex", version = "1.31.1" }
+common-eventbus = { module = "org.greenrobot:eventbus", version.ref = "eventbus" }
+common-jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
+common-leakcanary = { module = "com.squareup.leakcanary:leakcanary-android", version.ref = "leakcanary" }
+common-utilcode = { module = "com.blankj:utilcodex", version.ref = "utilcodex" }
 common-p7zip = { module = "com.github.hzy3774:AndroidP7zip", version.ref = "p7zip" }
 common-terminal-view = { module = "com.github.termux.termux-app:terminal-view", version.ref = "termux" }
 common-terminal-emulator = { module = "com.github.termux.termux-app:terminal-emulator", version.ref = "termux" }
 
 konfetti-compose = { module = "nl.dionsegijn:konfetti-compose", version.ref = "konfetti-compose" }
-compose-preference-library = { module = "me.zhanghai.compose.preference:library", version.ref = "compose-preference-library" }
+compose-preference-library = { module = "me.zhanghai.compose.preference:preference", version.ref = "compose-preference-library" }
 compose-markdown = { module = "com.github.jeziellago:compose-markdown", version.ref = "compose-markdown" }
 org-eclipse-jgit = { module = "org.eclipse.jgit:org.eclipse.jgit", version.ref = "jgit" }
 org-eclipse-lsp4j = { module = "org.eclipse.lsp4j:org.eclipse.lsp4j", version.ref = "lsp4j" }
 org-eclipse-lsp4j-jsonrpc = { module = "org.eclipse.lsp4j:org.eclipse.lsp4j.jsonrpc", version.ref = "lsp4j" }
-bsh = { module = "org.beanshell:bsh", version.ref = "bsh" }
 androidsvg = { module = "com.caverock:androidsvg-aar", version.ref = "androidsvg" }
 aboutlibraries-core = { module = "com.mikepenz:aboutlibraries-core", version.ref = "aboutLibraries" }
 aboutlibraries-compose-m3 = { module = "com.mikepenz:aboutlibraries-compose-m3", version.ref = "aboutLibraries" }
@@ -113,19 +130,17 @@ nanohttpd = { module = "org.nanohttpd:nanohttpd", version.ref = "nanohttpd" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
 
-kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization-json" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "kotlinx-coroutines" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junit-version" }
 androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espresso-core" }
 
-orbit-ui = { module = "kiwi.orbit.compose:ui", version.ref = "orbit" }
-orbit-icons = { module = "kiwi.orbit.compose:icons", version.ref = "orbit" }
-
 [plugins]
-android-application = { id = "com.android.application", version = "8.8.2" }
-android-library = { id = "com.android.library", version = "8.8.2" }
-kotlin = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+android-application = { id = "com.android.application", version.ref = "agp" }
+android-library = { id = "com.android.library", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-parcelize = { id = "org.jetbrains.kotlin.plugin.parcelize", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
-aboutlibraries = { id = "com.mikepenz.aboutlibraries.plugin", version.ref = "aboutLibraries" }
+aboutlibraries = { id = "com.mikepenz.aboutlibraries.plugin.android", version.ref = "aboutLibraries" }
+navigation-safeargs = { id = "androidx.navigation.safeargs.kotlin", version.ref = "androidx-navigation" }

@@ -20,26 +20,38 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Brightness4
 import androidx.compose.material.icons.filled.InvertColors
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.rounded.Gesture
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.teixeira.vcspace.core.ai.Gemini
 import com.teixeira.vcspace.core.settings.Settings.General.AMOLED_MODE
 import com.teixeira.vcspace.core.settings.Settings.General.DARK_MODE
 import com.teixeira.vcspace.core.settings.Settings.General.DYNAMIC_COLOR
@@ -51,6 +63,7 @@ import com.teixeira.vcspace.core.settings.Settings.General.rememberIsAmoledMode
 import com.teixeira.vcspace.core.settings.Settings.General.rememberIsDarkMode
 import com.teixeira.vcspace.core.settings.Settings.General.rememberIsDynamicColor
 import com.teixeira.vcspace.resources.R
+import me.zhanghai.compose.preference.preference
 import me.zhanghai.compose.preference.preferenceCategory
 import me.zhanghai.compose.preference.switchPreference
 
@@ -67,6 +80,9 @@ fun GeneralSettingsScreen(
     val amoledMode = rememberIsAmoledMode()
     val dynamicColor = rememberIsDynamicColor()
     val enableGestureInDrawer = rememberEnableGestureInDrawer()
+
+    var savedApiKey by remember { mutableStateOf(Gemini.getApiKey()) }
+    var showApiKeyDialog by remember { mutableStateOf(false) }
 
     BackHandler(onBack = onNavigateUp)
 
@@ -191,5 +207,116 @@ fun GeneralSettingsScreen(
                 .clip(PreferenceShape.Bottom)
                 .background(backgroundColor)
         )
+
+        preferenceCategory(
+            key = "ai_settings_category",
+            title = { Text(text = stringResource(R.string.ai_settings_category)) }
+        )
+
+        preference(
+            key = "gemini_api_key_preference",
+            title = { Text(text = stringResource(R.string.gemini_api_key_title)) },
+            summary = {
+                Text(
+                    text = if (savedApiKey.isBlank()) {
+                        stringResource(R.string.gemini_api_key_summary_not_set)
+                    } else {
+                        stringResource(
+                            R.string.gemini_api_key_summary_set,
+                            maskApiKey(savedApiKey)
+                        )
+                    }
+                )
+            },
+            icon = {
+                Icon(
+                    painter = painterResource(R.drawable.ic_key),
+                    contentDescription = null
+                )
+            },
+            onClick = { showApiKeyDialog = true },
+            modifier = Modifier
+                .clip(PreferenceShape.Alone)
+                .background(backgroundColor)
+        )
     }
+
+    if (showApiKeyDialog) {
+        GeminiApiKeyDialog(
+            initialApiKey = savedApiKey,
+            onDismiss = { showApiKeyDialog = false },
+            onSave = { newKey ->
+                Gemini.setApiKey(newKey)
+                savedApiKey = Gemini.getApiKey()
+                showApiKeyDialog = false
+            },
+            onClear = {
+                Gemini.clearApiKey()
+                savedApiKey = ""
+                showApiKeyDialog = false
+            }
+        )
+    }
+}
+
+private fun maskApiKey(apiKey: String): String {
+    return if (apiKey.length > 4) "••••${apiKey.takeLast(4)}" else "••••"
+}
+
+@Composable
+private fun GeminiApiKeyDialog(
+    initialApiKey: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+    onClear: () -> Unit
+) {
+    val keyState = rememberTextFieldState(initialText = initialApiKey)
+    var isKeyVisible by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(R.string.gemini_api_key_title)) },
+        text = {
+            Column {
+                Text(text = stringResource(R.string.gemini_api_key_dialog_message))
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedSecureTextField(
+                    state = keyState,
+                    label = { Text(text = stringResource(R.string.gemini_api_key_label)) },
+                    textObfuscationMode = if (isKeyVisible) {
+                        TextObfuscationMode.Visible
+                    } else {
+                        TextObfuscationMode.Hidden
+                    },
+                    trailingIcon = {
+                        TextButton(onClick = { isKeyVisible = !isKeyVisible }) {
+                            Text(
+                                text = stringResource(
+                                    if (isKeyVisible) R.string.hide else R.string.show
+                                )
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        dismissButton = {
+            Row {
+                if (initialApiKey.isNotEmpty()) {
+                    TextButton(onClick = onClear) {
+                        Text(text = stringResource(R.string.clear))
+                    }
+                }
+                TextButton(onClick = onDismiss) {
+                    Text(text = stringResource(R.string.cancel))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(keyState.text.toString()) }) {
+                Text(text = stringResource(R.string.save))
+            }
+        }
+    )
 }

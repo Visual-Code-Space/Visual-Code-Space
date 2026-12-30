@@ -21,10 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Public
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -206,21 +203,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             ProvidePreferenceLocals {
                 EditorSettingsScreen(
                     modifier = modifier,
-                    onNavigateUp = navController::navigateUp,
-                    onNavigateToMonacoEditorSettings = {
-                        navController.navigateSingleTop(
-                            SettingScreens.MonacoEditor
-                        )
-                    }
-                )
-            }
-        }
-
-        composable<SettingScreens.MonacoEditor> {
-            ProvidePreferenceLocals {
-                MonacoEditorSettingsScreen(
-                    modifier = modifier,
-                    onNavigateUp = { navController.navigateSingleTop(SettingScreens.Editor) }
+                    onNavigateUp = navController::navigateUp
                 )
             }
         }

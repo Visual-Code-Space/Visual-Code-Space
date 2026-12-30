@@ -15,7 +15,6 @@
 
 package com.teixeira.vcspace.ui.components.ai
 
-import android.view.View
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
@@ -29,10 +28,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.blankj.utilcode.util.ToastUtils
-import com.google.ai.client.generativeai.type.asTextOrNull
-import com.itsvks.monaco.MonacoEditor
 import com.teixeira.vcspace.app.strings
 import com.teixeira.vcspace.core.ai.Gemini
 import com.teixeira.vcspace.ui.screens.editor.components.view.CodeEditorView
@@ -42,12 +40,13 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun GenerateContentDialog(
-    editor: View,
+    editor: CodeEditorView,
     modifier: Modifier = Modifier,
     fileExtension: String? = null,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val res = LocalResources.current
     var prompt by remember { mutableStateOf("") }
     var showDialog by remember { mutableStateOf(true) }
 
@@ -87,26 +86,17 @@ fun GenerateContentDialog(
                                 prompt = prompt,
                                 fileExtension = fileExtension
                             ).onSuccess { response ->
-                                val text =
-                                    response.candidates.first().content.parts.first().asTextOrNull()
+                                val text = response.text
 
                                 withContext(Dispatchers.Main) {
-                                    if (editor is MonacoEditor) {
-                                        val position = editor.position
-                                        editor.insert(
-                                            text = Gemini.removeBackticksFromMarkdownCodeBlock(text),
-                                            position = position
-                                        )
-                                    } else if (editor is CodeEditorView) {
-                                        val vcSpaceEditor = editor.editor
-                                        val cursor = vcSpaceEditor.cursor
-                                        val content = vcSpaceEditor.text
-                                        content.insert(
-                                            cursor.leftLine,
-                                            cursor.leftColumn,
-                                            Gemini.removeBackticksFromMarkdownCodeBlock(text)
-                                        )
-                                    }
+                                    val vcSpaceEditor = editor.editor
+                                    val cursor = vcSpaceEditor.cursor
+                                    val content = vcSpaceEditor.text
+                                    content.insert(
+                                        cursor.leftLine,
+                                        cursor.leftColumn,
+                                        Gemini.removeBackticksFromMarkdownCodeBlock(text)
+                                    )
                                 }
                             }.onFailure {
                                 ToastUtils.showShort(it.message)
@@ -114,7 +104,7 @@ fun GenerateContentDialog(
                         }
                         showDialog = false
                     } else {
-                        ToastUtils.showShort(context.getString(strings.enter_prompt))
+                        ToastUtils.showShort(res.getString(strings.enter_prompt))
                     }
                 }) {
                     Text(stringResource(strings.generate))

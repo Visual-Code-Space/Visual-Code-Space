@@ -25,7 +25,6 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
@@ -37,7 +36,6 @@ import com.teixeira.vcspace.core.settings.Settings.General.rememberFollowSystemT
 import com.teixeira.vcspace.core.settings.Settings.General.rememberIsAmoledMode
 import com.teixeira.vcspace.core.settings.Settings.General.rememberIsDarkMode
 import com.teixeira.vcspace.core.settings.Settings.General.rememberIsDynamicColor
-import kiwi.orbit.compose.ui.foundation.LocalContentColor
 
 private val lightScheme = lightColorScheme(
     primary = primaryLight,
@@ -310,11 +308,7 @@ fun VCSpaceTheme(
         colorScheme = colorScheme,
         typography = Typography,
     ) {
-        CompositionLocalProvider(
-            LocalContentColor provides androidx.compose.material3.LocalContentColor.current
-        ) {
-            content()
-        }
+        content()
     }
 }
 

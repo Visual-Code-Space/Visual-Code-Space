@@ -18,9 +18,7 @@ package com.teixeira.vcspace.ui.screens.editor
 import android.graphics.Typeface
 import android.view.KeyEvent
 import android.view.ViewGroup
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,7 +39,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -51,32 +48,19 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.res.ResourcesCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.google.ai.client.generativeai.type.GenerateContentResponse
-import com.itsvks.monaco.MonacoEditor
-import com.itsvks.monaco.MonacoLanguage
-import com.itsvks.monaco.MonacoTheme
-import com.itsvks.monaco.option.AcceptSuggestionOnEnter
-import com.itsvks.monaco.option.MatchBrackets
-import com.itsvks.monaco.option.TextEditorCursorBlinkingStyle
-import com.itsvks.monaco.option.TextEditorCursorStyle
-import com.itsvks.monaco.option.WordBreak
-import com.itsvks.monaco.option.WordWrap
-import com.itsvks.monaco.option.WrappingStrategy
-import com.itsvks.monaco.option.minimap.MinimapOptions
-import com.itsvks.monaco.util.MonacoLanguageMapper
 import com.teixeira.vcspace.activities.Editor.LocalCommandPaletteManager
 import com.teixeira.vcspace.activities.Editor.LocalEditorDrawerState
-import com.teixeira.vcspace.activities.Editor.LocalEditorSnackbarHostState
 import com.teixeira.vcspace.compose.ui.EditorTab
 import com.teixeira.vcspace.compose.ui.dialog.ConfirmDialog
 import com.teixeira.vcspace.core.EventManager
 import com.teixeira.vcspace.core.ai.Gemini
+import com.teixeira.vcspace.core.ai.GenerateContentResponse
 import com.teixeira.vcspace.core.settings.Settings.Editor.rememberColorScheme
-import com.teixeira.vcspace.core.settings.Settings.Editor.rememberCurrentEditor
 import com.teixeira.vcspace.core.settings.Settings.Editor.rememberDeleteIndentOnBackspace
 import com.teixeira.vcspace.core.settings.Settings.Editor.rememberDeleteLineOnBackspace
 import com.teixeira.vcspace.core.settings.Settings.Editor.rememberEditorTextActionWindowExpandThreshold
@@ -91,20 +75,6 @@ import com.teixeira.vcspace.core.settings.Settings.Editor.rememberWordWrap
 import com.teixeira.vcspace.core.settings.Settings.File.rememberLastOpenedFile
 import com.teixeira.vcspace.core.settings.Settings.General.rememberFollowSystemTheme
 import com.teixeira.vcspace.core.settings.Settings.General.rememberIsDarkMode
-import com.teixeira.vcspace.core.settings.Settings.Monaco
-import com.teixeira.vcspace.core.settings.Settings.Monaco.rememberAcceptSuggestionOnCommitCharacter
-import com.teixeira.vcspace.core.settings.Settings.Monaco.rememberAcceptSuggestionOnEnter
-import com.teixeira.vcspace.core.settings.Settings.Monaco.rememberCursorBlinkingStyle
-import com.teixeira.vcspace.core.settings.Settings.Monaco.rememberCursorStyle
-import com.teixeira.vcspace.core.settings.Settings.Monaco.rememberFolding
-import com.teixeira.vcspace.core.settings.Settings.Monaco.rememberGlyphMargin
-import com.teixeira.vcspace.core.settings.Settings.Monaco.rememberLetterSpacing
-import com.teixeira.vcspace.core.settings.Settings.Monaco.rememberLineDecorationsWidth
-import com.teixeira.vcspace.core.settings.Settings.Monaco.rememberLineNumbersMinChars
-import com.teixeira.vcspace.core.settings.Settings.Monaco.rememberMatchBrackets
-import com.teixeira.vcspace.core.settings.Settings.Monaco.rememberMonacoTheme
-import com.teixeira.vcspace.core.settings.Settings.Monaco.rememberWordBreak
-import com.teixeira.vcspace.core.settings.Settings.Monaco.rememberWrappingStrategy
 import com.teixeira.vcspace.editor.TextActionsWindow
 import com.teixeira.vcspace.editor.VCSpaceEditor
 import com.teixeira.vcspace.editor.addBlockComment
@@ -114,8 +84,6 @@ import com.teixeira.vcspace.editor.listener.OnImportComponentListener
 import com.teixeira.vcspace.editor.textaction.EditorTextActionItem
 import com.teixeira.vcspace.editor.textaction.actionItems
 import com.teixeira.vcspace.editor.textaction.editorTextActionWindow
-import com.teixeira.vcspace.file.File
-import com.teixeira.vcspace.file.extension
 import com.teixeira.vcspace.keyboard.CommandPaletteManager
 import com.teixeira.vcspace.keyboard.createKeyEvent
 import com.teixeira.vcspace.keyboard.model.toShortcut
@@ -134,7 +102,7 @@ import io.github.rosemoe.sora.langs.textmate.registry.ThemeRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun EditorScreen(
@@ -152,7 +120,6 @@ fun EditorScreen(
     }
 
     val openLastFiles by rememberLastOpenedFile()
-    val currentEditor by rememberCurrentEditor()
 
     DisposableEffect(openLastFiles) {
         /*if (openLastFiles) {*/
@@ -167,7 +134,7 @@ fun EditorScreen(
     }
 
     val context = LocalContext.current
-    val toastHostState = LocalEditorSnackbarHostState.current
+    val toastHostState = LocalToastHostState.current
     val commandPaletteManager = LocalCommandPaletteManager.current
 
     var codeExplanationResponse: GenerateContentResponse? by remember { mutableStateOf(null) }
@@ -243,80 +210,32 @@ fun EditorScreen(
         openedFile?.let { fileEntry ->
             val editorView = viewModel.getEditorForFile(
                 context,
-                fileEntry.file,
-                isAdvancedEditor = currentEditor.lowercase() == "monaco"
+                fileEntry.file
             )
 
             key(editorConfigMap[fileEntry.file.path]) {
-                if (editorView is CodeEditorView) {
-                    SoraEditor(
-                        editorView = editorView,
-                        onExplainCodeResponse = { codeExplanationResponse = it },
-                        onImportComponentResponse = { importComponentResponse = it }
-                    )
-                } else if (editorView is MonacoEditor) {
-                    val file = fileEntry.file
-
-                    ConfigureMonacoEditor(editorView, file) { editor ->
-                        viewModel.setModified(file, false)
-                    }
-                }
+                SoraEditor(
+                    editorView = editorView,
+                    onExplainCodeResponse = { codeExplanationResponse = it },
+                    onImportComponentResponse = { importComponentResponse = it }
+                )
                 viewModel.setEditorConfiguredForFile(fileEntry.file)
             }
 
             key(fileEntry.file.path) {
-                if (editorView is MonacoEditor) {
-                    AnimatedVisibility(
-                        visible = true,
-                    ) {
-                        AndroidView(
-                            factory = {
-                                editorView.apply {
-                                    layoutParams = ViewGroup.LayoutParams(
-                                        ViewGroup.LayoutParams.MATCH_PARENT,
-                                        ViewGroup.LayoutParams.MATCH_PARENT
-                                    )
-                                }
-                            },
-                            update = {
-                                it.apply {
-                                    layoutParams = ViewGroup.LayoutParams(
-                                        ViewGroup.LayoutParams.MATCH_PARENT,
-                                        ViewGroup.LayoutParams.MATCH_PARENT
-                                    )
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .fillMaxHeight(fraction = 0.92f)
-                        )
-                    }
-
-                    AnimatedVisibility(
-                        visible = false,
-                    ) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.TopStart
-                        ) {
-                            Text("Loading...")
+                AndroidView(
+                    factory = {
+                        editorView.apply {
+                            layoutParams = ViewGroup.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            )
                         }
-                    }
-                } else {
-                    AndroidView(
-                        factory = {
-                            editorView.apply {
-                                layoutParams = ViewGroup.LayoutParams(
-                                    ViewGroup.LayoutParams.MATCH_PARENT,
-                                    ViewGroup.LayoutParams.MATCH_PARENT
-                                )
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .fillMaxHeight(fraction = 0.92f)
-                    )
-                }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight(fraction = 0.92f)
+                )
 
                 Symbols(editorView, modifier = Modifier.fillMaxWidth())
             }
@@ -398,110 +317,12 @@ private fun NoOpenedFiles() {
         onOpenFolder = {
             dispatchKeyEvent(KeyEvent.KEYCODE_O, KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON)
             scope.launch {
-                delay(500)
+                delay(500.milliseconds)
                 drawerState.open()
             }
         },
         modifier = Modifier.fillMaxSize()
     )
-}
-
-@Composable
-private fun ConfigureMonacoEditor(
-    editorView: MonacoEditor,
-    file: File,
-    onConfigure: (MonacoEditor) -> Unit = {}
-) {
-    val theme by rememberMonacoTheme()
-    val fontSize by Monaco.rememberFontSize()
-    val lineNumbersMinChars by rememberLineNumbersMinChars()
-    val lineDecorationsWidth by rememberLineDecorationsWidth()
-    val letterSpacing by rememberLetterSpacing()
-    val matchBrackets by rememberMatchBrackets()
-    val acceptSuggestionOnCommitCharacter by rememberAcceptSuggestionOnCommitCharacter()
-    val acceptSuggestionOnEnter by rememberAcceptSuggestionOnEnter()
-    val folding by rememberFolding()
-    val glyphMargin by rememberGlyphMargin()
-    val wordWrap by Monaco.rememberWordWrap()
-    val wordBreak by rememberWordBreak()
-    val wrappingStrategy by rememberWrappingStrategy()
-    val cursorStyle by rememberCursorStyle()
-    val cursorBlinkingStyle by rememberCursorBlinkingStyle()
-    val scope = rememberCoroutineScope()
-
-    LaunchedEffect(Unit) {
-        editorView.addOnEditorLoadCallback {
-            editorView.text = "Loading..."
-            editorView.setReadOnly(true)
-            editorView.setLanguage(MonacoLanguage.Plaintext)
-
-            editorView.apply {
-                setTheme(MonacoTheme.fromString(theme))
-                setFontSize(fontSize)
-                setLineNumbersMinChars(lineNumbersMinChars)
-                setLineDecorationsWidth(lineDecorationsWidth)
-                setLetterSpacing(letterSpacing)
-                setMatchBrackets(MatchBrackets.fromValue(matchBrackets))
-                setAcceptSuggestionOnCommitCharacter(acceptSuggestionOnCommitCharacter)
-                setAcceptSuggestionOnEnter(AcceptSuggestionOnEnter.fromValue(acceptSuggestionOnEnter))
-                setFolding(folding)
-                setGlyphMargin(glyphMargin)
-                setWordWrap(WordWrap.fromValue(wordWrap))
-                setWordBreak(WordBreak.fromValue(wordBreak))
-                setWrappingStrategy(WrappingStrategy.fromValue(wrappingStrategy))
-                setCursorStyle(TextEditorCursorStyle.fromValue(cursorStyle))
-                setCursorBlinkingStyle(TextEditorCursorBlinkingStyle.fromValue(cursorBlinkingStyle))
-                setMinimapOptions(MinimapOptions(enabled = false))
-
-                if (file.exists()) {
-                    setLanguage(MonacoLanguageMapper.getLanguageByExtension(file.extension))
-                    setReadOnly(false)
-                    text = file.asRawFile()?.readText() ?: ""
-                } else {
-                    text = ""
-                }
-
-                onConfigure(this)
-            }
-        }
-    }
-
-    LaunchedEffect(
-        theme,
-        fontSize,
-        lineNumbersMinChars,
-        lineDecorationsWidth,
-        letterSpacing,
-        matchBrackets,
-        acceptSuggestionOnCommitCharacter,
-        acceptSuggestionOnEnter,
-        folding,
-        glyphMargin,
-        wordWrap,
-        wordBreak,
-        wrappingStrategy,
-        cursorStyle,
-        cursorBlinkingStyle
-    ) {
-        editorView.reload()
-
-        editorView.apply {
-            if (file.exists()) {
-                setLanguage(MonacoLanguageMapper.getLanguageByExtension(file.extension))
-                setReadOnly(false)
-                scope.launch(Dispatchers.IO) {
-                    val contents = file.readFile2String(context) ?: ""
-                    withContext(Dispatchers.Main) {
-                        text = contents
-                    }
-                }
-            } else {
-                text = ""
-            }
-
-            onConfigure(this)
-        }
-    }
 }
 
 @Composable
@@ -731,13 +552,13 @@ private fun ConfigureColorScheme(editor: VCSpaceEditor) {
     val followSystemTheme by rememberFollowSystemTheme()
     val isDarkMode by rememberIsDarkMode()
 
-    val context = LocalContext.current
+    val res = LocalResources.current
 
     LaunchedEffect(colorScheme, isDarkTheme, followSystemTheme, isDarkMode) {
         editor.apply {
             ThemeRegistry.getInstance().setTheme(
                 when (colorScheme) {
-                    context.getString(R.string.pref_editor_colorscheme_value_followui) -> if ((followSystemTheme && isDarkTheme) || isDarkMode) "darcula" else "quietlight"
+                    res.getString(R.string.pref_editor_colorscheme_value_followui) -> if ((followSystemTheme && isDarkTheme) || isDarkMode) "darcula" else "quietlight"
                     "Quietlight" -> "quietlight"
                     "Darcula" -> "darcula"
                     "Abyss" -> "abyss"

@@ -32,7 +32,6 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.edit
 import androidx.lifecycle.lifecycleScope
-import com.itsvks.monaco.MonacoEditor
 import com.teixeira.vcspace.activities.EditorActivity
 import com.teixeira.vcspace.app.rootView
 import com.teixeira.vcspace.core.EventManager
@@ -46,7 +45,6 @@ import com.teixeira.vcspace.keyboard.model.Command
 import com.teixeira.vcspace.plugins.DialogManager
 import com.teixeira.vcspace.preferences.defaultPrefs
 import com.teixeira.vcspace.ui.screens.editor.EditorViewModel
-import com.teixeira.vcspace.ui.screens.editor.components.view.CodeEditorView
 import com.teixeira.vcspace.utils.runOnUiThread
 import com.vcspace.plugins.Editor
 import com.vcspace.plugins.PluginContext
@@ -63,7 +61,6 @@ import com.vcspace.plugins.panel.Panel
 import com.vcspace.plugins.panel.ViewFactory
 import com.vcspace.plugins.panel.ViewUpdater
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -153,13 +150,13 @@ class PluginContextImpl(
     }
 
     override fun doActionOnIOThread(action: Runnable) {
-        activity.lifecycleScope.launch(Dispatchers.IO + SupervisorJob()) {
+        activity.lifecycleScope.launch(Dispatchers.IO) {
             action.run()
         }
     }
 
     override fun doActionOnMainThread(action: Runnable) {
-        activity.lifecycleScope.launch(Dispatchers.Main.immediate + SupervisorJob()) {
+        activity.lifecycleScope.launch(Dispatchers.Main.immediate) {
             action.run()
         }
     }
@@ -221,7 +218,7 @@ class PluginContextImpl(
                 HttpResponse(
                     statusCode = response.code,
                     headers = response.headers.toMultimap(),
-                    body = response.body?.string().orEmpty()
+                    body = response.body.string()
                 )
             }
         } catch (e: IOException) {
@@ -294,29 +291,18 @@ class PluginContextImpl(
 
         override var cursorPosition: Position
             get() {
-                val editor = activity.currentEditor
-                if (editor is MonacoEditor) {
-                    val position = editor.position
-                    return Position(position.lineNumber, position.column)
-                } else if (editor is CodeEditorView) {
-                    val cursor = editor.editor.cursor
-                    return Position(cursor.leftLine, cursor.leftColumn)
-                }
-                return Position()
+                val editor = activity.currentEditor ?: return Position()
+                val cursor = editor.editor.cursor
+                return Position(cursor.leftLine, cursor.leftColumn)
             }
             set(position) {
-                val editor = activity.currentEditor
-                if (editor is MonacoEditor) {
-                    editor.position =
-                        com.itsvks.monaco.option.Position(position.lineNumber, position.column)
-                } else if (editor is CodeEditorView) {
-                    val cursor = editor.editor.cursor
-                    cursor.set(max(position.lineNumber - 1, 0), max(position.column - 1, 0))
-                }
+                val editor = activity.currentEditor ?: return
+                val cursor = editor.editor.cursor
+                cursor.set(max(position.lineNumber - 1, 0), max(position.column - 1, 0))
             }
 
         override val editor: VCSpaceEditor?
-            get() = (activity.currentEditor as? CodeEditorView)?.editor
+            get() = activity.currentEditor?.editor
     }
 
     fun setEditorViewModel(editorViewModel: EditorViewModel) {

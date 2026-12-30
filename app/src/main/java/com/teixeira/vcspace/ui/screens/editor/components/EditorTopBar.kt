@@ -37,7 +37,10 @@ import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -50,6 +53,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
@@ -92,9 +96,6 @@ import com.vcspace.plugins.event.CursorChangedEvent
 import com.vcspace.plugins.event.TextChangeEvent
 import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.KeyBindingEvent
-import kiwi.orbit.compose.ui.controls.Icon
-import kiwi.orbit.compose.ui.controls.IconButton
-import kiwi.orbit.compose.ui.controls.Text
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -102,6 +103,7 @@ import kotlinx.coroutines.launch
 import org.greenrobot.eventbus.EventBus
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import kotlin.time.Duration.Companion.milliseconds
 import java.io.File as JFile
 
 @Composable
@@ -118,14 +120,12 @@ fun EditorTopBar(
     val showFileMenu = remember { mutableStateOf(false) }
 
     val editors = editorViewModel.editors
-    val monacoEditors = editorViewModel.monacoEditors
     val uiState by editorViewModel.uiState.collectAsStateWithLifecycle()
 
     val selectedFileIndex = uiState.selectedFileIndex
     val selectedFile = uiState.openedFiles.getOrNull(selectedFileIndex)
 
     val selectedEditor = selectedFile?.let { editors[it.file.path] }
-    val selectedMonacoEditor = selectedFile?.let { monacoEditors[it.file.path] }
 
     var canUndo by remember { mutableStateOf(false) }
     var canRedo by remember { mutableStateOf(false) }
@@ -138,7 +138,7 @@ fun EditorTopBar(
 
     val autoSave by rememberAutoSave()
 
-    LaunchedEffect(selectedEditor, selectedMonacoEditor, autoSave) {
+    LaunchedEffect(selectedEditor, autoSave) {
         selectedEditor?.let { editorView ->
             canUndo = editorView.canUndo()
             canRedo = editorView.canRedo()
@@ -168,7 +168,7 @@ fun EditorTopBar(
 
                 if (autoSave) {
                     scope.launch {
-                        delay(100)
+                        delay(100.milliseconds)
                         editorViewModel.saveFile()
                     }
                 }
@@ -178,27 +178,9 @@ fun EditorTopBar(
                 EventBus.getDefault().post(OnKeyBindingEvent(event.canEditorHandle()))
             }
         }
-
-        selectedMonacoEditor?.let { editor ->
-            canUndo = editor.canUndo
-            canRedo = editor.canRedo
-
-            editor.onContentChange = {
-                EventBus.getDefault().post(OnContentChangeEvent(selectedFile.file))
-                editorViewModel.setModified(selectedFile.file, true)
-                canUndo = editor.canUndo
-                canRedo = editor.canRedo
-
-                if (autoSave) {
-                    scope.launch {
-                        delay(100)
-                        editorViewModel.saveFile()
-                    }
-                }
-            }
-        }
     }
 
+    val res = LocalResources.current
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -299,7 +281,7 @@ fun EditorTopBar(
                                                 "Failed to start server: ${it.message}"
                                             )
                                             ToastUtils.showLong(
-                                                context.getString(
+                                                res.getString(
                                                     R.string.failed_to_start_server,
                                                     it.message
                                                 )
@@ -359,7 +341,7 @@ fun EditorTopBar(
 
             Tooltip(stringResource(id = strings.editor_undo)) {
                 IconButton(
-                    onClick = { selectedEditor?.undo() ?: selectedMonacoEditor?.undo() },
+                    onClick = { selectedEditor?.undo() },
                     enabled = canUndo
                 ) {
                     Icon(
@@ -371,7 +353,7 @@ fun EditorTopBar(
 
             Tooltip(stringResource(id = strings.editor_redo)) {
                 IconButton(
-                    onClick = { selectedEditor?.redo() ?: selectedMonacoEditor?.redo() },
+                    onClick = { selectedEditor?.redo() },
                     enabled = canRedo
                 ) {
                     Icon(

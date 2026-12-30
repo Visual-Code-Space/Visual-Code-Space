@@ -32,6 +32,7 @@ const val KEY_GIT_USERNAME = "git_username"
 const val KEY_GIT_PASSWORD = "git_password"
 const val KEY_GIT_USER_INFO = "git_user_info"
 const val KEY_GIT_USER_ACCESS_TOKEN = "git_user_access_token"
+const val KEY_GEMINI_API_KEY = "gemini_api_key"
 
 object PreferenceKeys {
     const val RECENT_FOLDER_1 = "recent_folder_1"

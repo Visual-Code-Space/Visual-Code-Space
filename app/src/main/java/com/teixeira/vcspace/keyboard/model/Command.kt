@@ -72,7 +72,7 @@ fun String.toKey(): Key? {
         "Tab" -> Key.Tab
         "Esc" -> Key.Escape
         "Delete" -> Key.Delete
-        "Home" -> Key.Home
+        "Home" -> Key.MoveHome
         "End" -> Key.MoveEnd
         "Up" -> Key.DirectionUp
         "Down" -> Key.DirectionDown

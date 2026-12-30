@@ -19,31 +19,36 @@ import android.os.Handler
 import android.os.Looper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import okhttp3.internal.notify
-import okhttp3.internal.wait
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicReference
 
 fun <R> runOnUiThread(block: () -> R): R {
-    if (Looper.myLooper() == Looper.getMainLooper()) {
+    val mainLooper = Looper.getMainLooper()
+    if (Looper.myLooper() == mainLooper) {
         return block()
     }
 
-    val lock = Any()
-    var result: R? = null
+    val latch = CountDownLatch(1)
+    val outcome = AtomicReference<Result<R>>()
 
-    Handler(Looper.getMainLooper()).post {
-        synchronized(lock) {
-            result = block()
-            lock.notify()
+    Handler(mainLooper).post {
+        try {
+            outcome.set(Result.success(block()))
+        } catch (t: Throwable) {
+            outcome.set(Result.failure(t))
+        } finally {
+            latch.countDown()
         }
     }
 
-    synchronized(lock) {
-        while (result == null) {
-            lock.wait()
-        }
+    try {
+        latch.await()
+    } catch (e: InterruptedException) {
+        Thread.currentThread().interrupt()
+        throw RuntimeException("Interrupted while waiting for UI thread execution", e)
     }
 
-    return result!!
+    return outcome.get().getOrThrow()
 }
 
 fun <R> CoroutineScope.execute(block: suspend () -> R): R {

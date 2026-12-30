@@ -16,15 +16,12 @@
 package com.teixeira.vcspace.ui.screens.editor
 
 import android.content.Context
-import android.view.View
-import android.view.ViewGroup
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.blankj.utilcode.util.FileUtils
 import com.blankj.utilcode.util.ToastUtils
 import com.google.gson.Gson
-import com.itsvks.monaco.MonacoEditor
 import com.teixeira.vcspace.activities.EditorActivity.Companion.LAST_OPENED_FILES_JSON_PATH
 import com.teixeira.vcspace.core.EventManager
 import com.teixeira.vcspace.extensions.toFile
@@ -62,9 +59,6 @@ class EditorViewModel : ViewModel() {
     private val _editors = mutableStateMapOf<String, CodeEditorView>()
     val editors get() = _editors
 
-    private val _monacoEditors = mutableStateMapOf<String, MonacoEditor>()
-    val monacoEditors get() = _monacoEditors
-
     private val _editorConfigMap = mutableStateMapOf<String, Boolean>()
     val editorConfigMap get() = _editorConfigMap
 
@@ -79,24 +73,9 @@ class EditorViewModel : ViewModel() {
         _editorConfigMap[file.path] = true
     }
 
-    fun getEditorForFile(
-        context: Context,
-        file: File,
-        isAdvancedEditor: Boolean = false
-    ): View {
-        return if (isAdvancedEditor) {
-            _monacoEditors.getOrPut(file.path) {
-                MonacoEditor(context).apply {
-                    layoutParams = ViewGroup.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                    )
-                }
-            }
-        } else {
-            _editors.getOrPut(file.path) {
-                CodeEditorView(context, file)
-            }
+    fun getEditorForFile(context: Context, file: File): CodeEditorView {
+        return _editors.getOrPut(file.path) {
+            CodeEditorView(context, file)
         }
     }
 
@@ -104,9 +83,8 @@ class EditorViewModel : ViewModel() {
         return _editors[file.path]
     }
 
-    fun getSelectedEditor(): View? {
-        return _monacoEditors[uiState.value.openedFiles[uiState.value.selectedFileIndex].file.path]
-            ?: _editors[uiState.value.openedFiles[uiState.value.selectedFileIndex].file.path]
+    fun getSelectedEditor(): CodeEditorView? {
+        return _editors[uiState.value.openedFiles[uiState.value.selectedFileIndex].file.path]
     }
 
     fun rememberLastFiles() {
@@ -148,18 +126,11 @@ class EditorViewModel : ViewModel() {
         }
     }
 
-    suspend fun saveFile(editorView: View? = null) {
-        val editor = getSelectedEditor() ?: editorView
-        if (editor is CodeEditorView) {
-            editor.saveFile()
-            EventManager.instance.postEvent(FileSaveEvent(java.io.File(editor.file!!.absolutePath)))
-            editor.file?.let { setModified(it, false) }
-        } else if (editor is MonacoEditor) {
-            uiState.value.selectedFile?.file?.let {
-                it.write(editor.context, editor.text)
-                setModified(it, false)
-            }
-        }
+    suspend fun saveFile(editorView: CodeEditorView? = null) {
+        val editor = getSelectedEditor() ?: editorView ?: return
+        editor.saveFile()
+        EventManager.instance.postEvent(FileSaveEvent(java.io.File(editor.file!!.absolutePath)))
+        editor.file?.let { setModified(it, false) }
     }
 
     suspend fun saveAll() {

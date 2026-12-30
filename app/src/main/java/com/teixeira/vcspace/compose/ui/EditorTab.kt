@@ -15,20 +15,20 @@
 
 package com.teixeira.vcspace.compose.ui
 
-import android.annotation.SuppressLint
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,14 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.teixeira.vcspace.ui.screens.editor.EditorViewModel
-import kiwi.orbit.compose.icons.Icons
-import kiwi.orbit.compose.ui.controls.Icon
-import kiwi.orbit.compose.ui.controls.Separator
-import kiwi.orbit.compose.ui.controls.Tab
-import kiwi.orbit.compose.ui.controls.Text
 
-@SuppressLint("MaterialDesignInsteadOrbitDesign")
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditorTab(
     files: List<EditorViewModel.OpenedFile>,
@@ -87,7 +80,7 @@ fun EditorTab(
                     )
 
                     Icon(
-                        Icons.Close,
+                        Icons.Default.Close,
                         contentDescription = null,
                         tint = TabRowDefaults.primaryContentColor,
                         modifier = Modifier.clickable {
@@ -128,9 +121,5 @@ fun EditorTab(
         }
     }
 
-    Separator(
-        color = MaterialTheme.colorScheme.outline,
-        thickness = 1.dp,
-        modifier = Modifier.fillMaxWidth()
-    )
+    HorizontalDivider(thickness = 1.dp)
 }

@@ -27,12 +27,16 @@ import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -50,16 +54,13 @@ import com.blankj.utilcode.util.FileUtils
 import com.blankj.utilcode.util.PathUtils
 import com.blankj.utilcode.util.ToastUtils
 import com.blankj.utilcode.util.UriUtils
-import com.itsvks.monaco.MonacoEditor
 import com.teixeira.vcspace.APP_EXTERNAL_DIR
 import com.teixeira.vcspace.BuildConfig
-import com.teixeira.vcspace.activities.Editor.LocalEditorDrawerNavController
+import com.teixeira.vcspace.activities.Editor.LocalDrawerNavController
 import com.teixeira.vcspace.activities.Editor.LocalEditorDrawerState
-import com.teixeira.vcspace.activities.Editor.LocalEditorSnackbarHostState
+import com.teixeira.vcspace.activities.Editor.LocalSnackbarHostState
 import com.teixeira.vcspace.activities.base.BaseComposeActivity
 import com.teixeira.vcspace.activities.base.ObserveLifecycleEvents
-import com.teixeira.vcspace.app.DoNothing
-import com.teixeira.vcspace.app.MONACO_EDITOR_ARCHIVE
 import com.teixeira.vcspace.app.noLocalProvidedFor
 import com.teixeira.vcspace.app.rootView
 import com.teixeira.vcspace.app.strings
@@ -84,7 +85,10 @@ import com.teixeira.vcspace.keyboard.CommandPaletteManager
 import com.teixeira.vcspace.keyboard.model.Command.Companion.newCommand
 import com.teixeira.vcspace.plugins.PluginLoader
 import com.teixeira.vcspace.plugins.impl.PluginContextImpl
+import com.teixeira.vcspace.ui.LocalToastHostState
+import com.teixeira.vcspace.ui.ToastHostState
 import com.teixeira.vcspace.ui.components.ai.GenerateContentDialog
+import com.teixeira.vcspace.ui.rememberToastHostState
 import com.teixeira.vcspace.ui.screens.editor.EditorScreen
 import com.teixeira.vcspace.ui.screens.editor.EditorViewModel
 import com.teixeira.vcspace.ui.screens.editor.components.EditorDrawerSheet
@@ -93,9 +97,7 @@ import com.teixeira.vcspace.ui.screens.editor.components.view.CodeEditorView
 import com.teixeira.vcspace.ui.screens.file.FileExplorerViewModel
 import com.teixeira.vcspace.utils.createNomediaFile
 import com.vcspace.plugins.event.FileCreateEvent
-import kiwi.orbit.compose.ui.controls.Scaffold
-import kiwi.orbit.compose.ui.controls.ToastHostState
-import kiwi.orbit.compose.ui.controls.rememberToastHostState
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import org.greenrobot.eventbus.EventBus
 import org.greenrobot.eventbus.Subscribe
@@ -110,12 +112,16 @@ object Editor {
         CommandPaletteManager.instance
     }
 
-    val LocalEditorDrawerNavController = compositionLocalOf<NavHostController> {
-        noLocalProvidedFor("LocalEditorDrawerNavController")
+    val LocalDrawerNavController = compositionLocalOf<NavHostController> {
+        noLocalProvidedFor("LocalDrawerNavController")
     }
 
-    val LocalEditorSnackbarHostState = compositionLocalOf<ToastHostState> {
-        noLocalProvidedFor("LocalEditorSnackbarHostState")
+    val LocalSnackbarHostState = compositionLocalOf<SnackbarHostState> {
+        noLocalProvidedFor("LocalSnackbarHostState")
+    }
+
+    val LocalToastHostState = compositionLocalOf<ToastHostState> {
+        noLocalProvidedFor("LocalToastHostState")
     }
 }
 
@@ -192,7 +198,7 @@ class EditorActivity : BaseComposeActivity() {
                     .fillMaxSize()
                     .imePadding(),
                 drawerState = drawerState,
-                gesturesEnabled = if (enableGestureInDrawer) drawerState.isOpen else false,
+                gesturesEnabled = enableGestureInDrawer && drawerState.isOpen,
                 drawerContent = {
                     ModalDrawerSheet(
                         drawerState = drawerState,
@@ -214,9 +220,10 @@ class EditorActivity : BaseComposeActivity() {
                             editorViewModel = editorViewModel
                         )
                     },
-                    backgroundColor = MaterialTheme.colorScheme.background,
+                    snackbarHost = {
+                        SnackbarHost(LocalSnackbarHostState.current)
+                    },
                     contentColor = MaterialTheme.colorScheme.onBackground,
-                    toastHostState = LocalEditorSnackbarHostState.current
                 ) { innerPadding ->
                     EditorScreen(
                         viewModel = editorViewModel,
@@ -233,12 +240,14 @@ class EditorActivity : BaseComposeActivity() {
     private fun ProvideEditorCompositionLocals(content: @Composable () -> Unit) {
         val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
         val drawerNavController = rememberNavController()
-        val snackbarHostState = rememberToastHostState()
+        val snackbarHostState = remember { SnackbarHostState() }
+        val toastHostState = rememberToastHostState()
 
         CompositionLocalProvider(
             LocalEditorDrawerState provides drawerState,
-            LocalEditorDrawerNavController provides drawerNavController,
-            LocalEditorSnackbarHostState provides snackbarHostState,
+            LocalDrawerNavController provides drawerNavController,
+            LocalSnackbarHostState provides snackbarHostState,
+            LocalToastHostState provides toastHostState,
             content = content
         )
     }
@@ -251,7 +260,7 @@ class EditorActivity : BaseComposeActivity() {
 
     @Composable
     private fun DoLifecycleThings(editorViewModel: EditorViewModel) {
-        val toastHostState = LocalEditorSnackbarHostState.current
+        val toastHostState = LocalToastHostState.current
         val compositionContext = rememberCompositionContext()
 
         ObserveLifecycleEvents { event ->
@@ -307,7 +316,6 @@ class EditorActivity : BaseComposeActivity() {
                     clearCache()
                 }
 
-                Lifecycle.Event.ON_START -> DoNothing
                 Lifecycle.Event.ON_RESUME -> {
                     val code = intent?.data?.getQueryParameter("code")
 
@@ -324,6 +332,7 @@ class EditorActivity : BaseComposeActivity() {
                                                     Api.saveUser(UserInfo(user, accessToken))
                                                     toastHostState.showToast("Logged in as ${user.username}")
                                                 }.onFailure {
+                                                    ensureActive()
                                                     toastHostState.showToast("Error: ${it.message}")
                                                 }
                                             },
@@ -348,8 +357,7 @@ class EditorActivity : BaseComposeActivity() {
                     }
                 }
 
-                Lifecycle.Event.ON_STOP -> DoNothing
-                Lifecycle.Event.ON_ANY -> DoNothing
+                else -> Unit
             }
         }
     }
@@ -501,9 +509,6 @@ class EditorActivity : BaseComposeActivity() {
 
                 rootView().addView(composeView)
             },
-            newCommand("Download monaco", null) {
-                MonacoEditor.downloadMonaco(this@EditorActivity, MONACO_EDITOR_ARCHIVE)
-            }
         )
     }
 }

@@ -38,9 +38,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -77,7 +77,6 @@ import com.teixeira.vcspace.ui.ToastHost
 import com.teixeira.vcspace.ui.rememberToastHostState
 import com.teixeira.vcspace.ui.theme.VCSpaceTheme
 import com.teixeira.vcspace.utils.isStoragePermissionGranted
-import kiwi.orbit.compose.ui.controls.Scaffold
 
 abstract class BaseComposeActivity : AppCompatActivity() {
     @OptIn(ExperimentalPermissionsApi::class)
@@ -161,7 +160,7 @@ abstract class BaseComposeActivity : AppCompatActivity() {
     @Composable
     protected abstract fun MainScreen()
 
-    @OptIn(ExperimentalPermissionsApi::class, ExperimentalMaterial3Api::class)
+    @OptIn(ExperimentalPermissionsApi::class)
     @Composable
     private fun SetupPermissionScreen(permissionsState: MultiplePermissionsState) {
         Scaffold(
