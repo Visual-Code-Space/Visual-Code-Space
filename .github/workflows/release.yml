@@ -5,64 +5,48 @@ on:
     tags:
       - 'v*'
 
+permissions:
+  contents: write
+
 jobs:
   build-and-release:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
-        with:
-          submodules: 'true'
+        uses: actions/checkout@v7
 
       - name: Prepare token.properties file
+        env:
+          VCSPACE_TOKEN: ${{ secrets.VCSPACE_TOKEN }}
+          CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
+          CLIENT_ID: ${{ secrets.CLIENT_ID }}
+          OAUTH_REDIRECT_URL: ${{ secrets.OAUTH_REDIRECT_URL }}
         run: |
-          if [ -f "$GITHUB_WORKSPACE/token.properties" ]; then
-            rm $GITHUB_WORKSPACE/token.properties
-          fi
-          echo "VCSPACE_TOKEN=${{ secrets.VCSPACE_TOKEN }}" >> $GITHUB_WORKSPACE/token.properties
-          echo "CLIENT_SECRET=${{ secrets.CLIENT_SECRET }}" >> $GITHUB_WORKSPACE/token.properties
-          echo "CLIENT_ID=${{ secrets.CLIENT_ID }}" >> $GITHUB_WORKSPACE/token.properties
-          echo "OAUTH_REDIRECT_URL=${{ secrets.OAUTH_REDIRECT_URL }}" >> $GITHUB_WORKSPACE/token.properties
+          {
+            printf 'VCSPACE_TOKEN=%s\n' "$VCSPACE_TOKEN"
+            printf 'CLIENT_SECRET=%s\n' "$CLIENT_SECRET"
+            printf 'CLIENT_ID=%s\n' "$CLIENT_ID"
+            printf 'OAUTH_REDIRECT_URL=%s\n' "$OAUTH_REDIRECT_URL"
+          } > "$GITHUB_WORKSPACE/token.properties"
 
-      - name: Setup Java
-        uses: actions/setup-java@v4
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
 
-      - name: Give permission to executable
-        run: chmod +x gradlew
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Build Release APK
         run: ./gradlew assembleRelease
 
-      - name: Get Release Notes
-        id: release_notes
-        run: |
-          RELEASE_NOTES="$(cat RELEASE_NOTES.md)"
-          echo "RELEASE_NOTES<<EOF" >> $GITHUB_ENV
-          echo "$RELEASE_NOTES" >> $GITHUB_ENV
-          echo "EOF" >> $GITHUB_ENV
-
       - name: Create GitHub Release
-        id: create_release
-        uses: actions/create-release@v1
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
+        uses: softprops/action-gh-release@v3
         with:
-          tag_name: ${{ github.ref }}
-          release_name: Release ${{ github.ref }}
-          body: ${{ env.RELEASE_NOTES }}
+          name: Release ${{ github.ref_name }}
+          body_path: RELEASE_NOTES.md
+          files: app/build/outputs/apk/release/app-release.apk
           draft: false
           prerelease: false
-          
-      - name: Upload APK to Release
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: app/build/outputs/apk/release/app-release.apk
-          asset_name: app-release.apk
-          asset_content_type: application/vnd.android.package-archive

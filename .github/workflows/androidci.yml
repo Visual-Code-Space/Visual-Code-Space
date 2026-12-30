@@ -11,6 +11,13 @@ on:
       - '**.md'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Build APKs
@@ -19,53 +26,57 @@ jobs:
       matrix:
         build-type: [release]
     steps:
-      - name: Cancel previous runs
-        uses: styfle/cancel-workflow-action@0.12.1
-        with:
-          access_token: ${{ github.token }}
-
       - name: Checkout code
-        uses: actions/checkout@v4
-        with:
-          submodules: 'true'
+        uses: actions/checkout@v7
 
       - name: Prepare token.properties file
+        env:
+          VCSPACE_TOKEN: ${{ secrets.VCSPACE_TOKEN }}
+          CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
+          CLIENT_ID: ${{ secrets.CLIENT_ID }}
+          OAUTH_REDIRECT_URL: ${{ secrets.OAUTH_REDIRECT_URL }}
         run: |
-          if [ -f "$GITHUB_WORKSPACE/token.properties" ]; then
-            rm $GITHUB_WORKSPACE/token.properties
-          fi
-          echo "VCSPACE_TOKEN=${{ secrets.VCSPACE_TOKEN }}" >> $GITHUB_WORKSPACE/token.properties
-          echo "CLIENT_SECRET=${{ secrets.CLIENT_SECRET }}" >> $GITHUB_WORKSPACE/token.properties
-          echo "CLIENT_ID=${{ secrets.CLIENT_ID }}" >> $GITHUB_WORKSPACE/token.properties
-          echo "OAUTH_REDIRECT_URL=${{ secrets.OAUTH_REDIRECT_URL }}" >> $GITHUB_WORKSPACE/token.properties
+          {
+            printf 'VCSPACE_TOKEN=%s\n' "$VCSPACE_TOKEN"
+            printf 'CLIENT_SECRET=%s\n' "$CLIENT_SECRET"
+            printf 'CLIENT_ID=%s\n' "$CLIENT_ID"
+            printf 'OAUTH_REDIRECT_URL=%s\n' "$OAUTH_REDIRECT_URL"
+          } > "$GITHUB_WORKSPACE/token.properties"
 
-      - name: Debug token.properties creation
-        run: ls -la $GITHUB_WORKSPACE
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
         with:
-          java-version: '17'
+          java-version: '21'
           distribution: 'temurin'
 
-      - name: Give permission to executable
-        run: chmod +x gradlew
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Generate APK
         run: ./gradlew assemble${{ matrix.build-type }}
 
       - name: Upload APK
-        uses: actions/upload-artifact@master
+        uses: actions/upload-artifact@v7
         with:
           name: app-${{ matrix.build-type }}
           path: app/build/outputs/apk/${{ matrix.build-type }}/app-${{ matrix.build-type }}.apk
-      
+
       - name: Send APK to Telegram
         if: matrix.build-type == 'release' && github.event_name != 'pull_request'
         continue-on-error: true
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+          RELEASE_TOPIC_ID: ${{ secrets.RELEASE_TOPIC_ID }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          ACTOR: ${{ github.actor }}
         run: |
-          curl -X POST "https://api.telegram.org/bot${{ secrets.BOT_TOKEN }}/sendDocument" \
-            -F chat_id="${{ secrets.CHAT_ID }}" \
-            -F message_thread_id="${{ secrets.RELEASE_TOPIC_ID }}" \
-            -F caption="${{ github.event.head_commit.message }} by ${{ github.actor }}" \
+          if [ -z "$BOT_TOKEN" ] || [ -z "$CHAT_ID" ]; then
+            echo "Telegram secrets not configured, skipping notification."
+            exit 0
+          fi
+          curl -fsSL -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" \
+            -F chat_id="${CHAT_ID}" \
+            -F message_thread_id="${RELEASE_TOPIC_ID}" \
+            -F caption="${COMMIT_MESSAGE} by ${ACTOR}" \
             -F document=@"app/build/outputs/apk/release/app-release.apk"
