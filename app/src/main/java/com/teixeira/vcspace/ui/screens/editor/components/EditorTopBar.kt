@@ -50,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -539,6 +540,9 @@ fun FileMenu(
         }
     }
 
+    // The menu is built only once, so read the selected editor when an item is clicked.
+    val currentEditor by rememberUpdatedState(editor)
+
     LaunchedEffect(Unit) {
         commandPaletteManager.addCommand(
             newCommand("New File", "Ctrl+N") { launchFileCreate() },
@@ -554,7 +558,7 @@ fun FileMenu(
                 2 -> saveFile()
                 3 -> {}
                 4 -> saveAll()
-                5 -> editor?.confirmReload()
+                5 -> currentEditor?.confirmReload()
             }
         }
     }

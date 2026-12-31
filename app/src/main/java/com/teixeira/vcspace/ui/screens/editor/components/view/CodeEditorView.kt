@@ -107,10 +107,16 @@ class CodeEditorView(context: Context, file: File) : LinearLayout(context) {
             MaterialAlertDialogBuilder(context)
                 .setTitle(R.string.file_reload)
                 .setMessage(R.string.file_reload_unsaved_message)
-                .setPositiveButton(R.string.yes) { _, _ -> readFile(context, file!!) }
+                .setPositiveButton(R.string.yes) { _, _ -> reloadFile() }
                 .setNegativeButton(R.string.no, null)
                 .show()
-        } else readFile(context, file!!)
+        } else reloadFile()
+    }
+
+    // The file is null once the editor has been released.
+    private fun reloadFile() {
+        val currentFile = file ?: return
+        readFile(context, currentFile)
     }
 
     fun undo() = editor.undo()
