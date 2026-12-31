@@ -78,5 +78,5 @@ jobs:
           curl -fsSL -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" \
             -F chat_id="${CHAT_ID}" \
             -F message_thread_id="${RELEASE_TOPIC_ID}" \
-            -F caption="${COMMIT_MESSAGE} by ${ACTOR}" \
+            -F caption="${COMMIT_MESSAGE}" \
             -F document=@"app/build/outputs/apk/release/app-release.apk"

@@ -26,12 +26,10 @@ android {
             abiFilters += listOf("arm64-v8a", "x86_64")
         }
 
-        val githubToken = getSecretProperty("VCSPACE_TOKEN")
         val clientId = getSecretProperty("CLIENT_ID")
         val clientSecret = getSecretProperty("CLIENT_SECRET")
         val callbackUrl = getSecretProperty("OAUTH_REDIRECT_URL")
 
-        buildConfigField("String", "GITHUB_TOKEN", "\"$githubToken\"")
         buildConfigField("String", "CLIENT_ID", "\"$clientId\"")
         buildConfigField("String", "CLIENT_SECRET", "\"$clientSecret\"")
         buildConfigField("String", "OAUTH_REDIRECT_URL", "\"$callbackUrl\"")
@@ -91,11 +89,6 @@ android {
         jniLibs {
             useLegacyPackaging = true
         }
-    }
-
-    lint {
-        abortOnError = false
-        disable += listOf("MaterialDesignInsteadOrbitDesign")
     }
 
     buildFeatures {
