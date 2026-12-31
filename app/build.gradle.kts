@@ -107,12 +107,13 @@ android {
 
 configurations.all {
     exclude(group = "org.jetbrains.kotlin", module = "kotlin-android-extensions-runtime")
+    exclude(group = "com.google.guava", module = "listenablefuture")
 }
 
 dependencies {
-    implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.jar"))))
 
-    implementation(libs.androidx.annotation)
+    compileOnly(libs.androidx.annotation)
+
     implementation(libs.androidx.documentfile)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.core)
@@ -138,13 +139,13 @@ dependencies {
     implementation(libs.compose.markdown)
     implementation(libs.konfetti.compose)
     implementation(libs.coil.compose)
-    implementation(libs.coil.network.okhttp)
+    implementation(libs.coil.network.ktor3)
+
     implementation(libs.androidsvg)
     implementation(libs.aboutlibraries.core)
     implementation(libs.aboutlibraries.compose.m3)
 
     implementation(libs.google.material)
-    implementation(libs.google.guava)
     implementation(libs.google.accompanist.permissions)
 
     implementation(libs.androidx.nav.fragment)
@@ -157,20 +158,22 @@ dependencies {
     implementation(libs.common.editor.textmate)
     implementation(libs.common.editor.treesitter)
 
-    implementation(libs.android.tree.sitter)
-    implementation(libs.tree.sitter.java)
     implementation(libs.org.eclipse.jgit)
     implementation(libs.org.eclipse.lsp4j)
     implementation(libs.org.eclipse.lsp4j.jsonrpc)
     implementation(libs.common.terminal.view)
     implementation(libs.common.terminal.emulator)
 
-    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
-    implementation(libs.retrofit)
-    implementation(libs.retrofit.converter.gson)
-    implementation(libs.okhttp)
-    implementation(libs.nanohttpd)
+
+    implementation(ktor.server.core)
+    implementation(ktor.server.cio)
+
+    implementation(ktor.client.core)
+    implementation(ktor.client.cio)
+    implementation(ktor.client.contentNegotiation)
+    implementation(ktor.serialization.kotlinx.json)
 
     implementation(libs.common.utilcode)
     implementation(libs.common.eventbus)

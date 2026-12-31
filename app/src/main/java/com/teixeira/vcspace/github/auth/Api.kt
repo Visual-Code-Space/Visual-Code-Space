@@ -17,34 +17,45 @@ package com.teixeira.vcspace.github.auth
 
 import androidx.compose.ui.platform.UriHandler
 import androidx.core.content.edit
-import com.google.gson.Gson
 import com.teixeira.vcspace.BuildConfig
 import com.teixeira.vcspace.KEY_GIT_USER_ACCESS_TOKEN
 import com.teixeira.vcspace.KEY_GIT_USER_INFO
 import com.teixeira.vcspace.extensions.isNotNull
 import com.teixeira.vcspace.github.User
 import com.teixeira.vcspace.preferences.encryptedPrefs
-import com.teixeira.vcspace.utils.awaitResult
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import retrofit2.Retrofit
-import retrofit2.converter.gson.GsonConverterFactory
+import kotlinx.serialization.json.Json
 
 object Api {
-    private val retrofits: (String) -> Retrofit = { url ->
-        Retrofit.Builder()
-            .baseUrl(url)
-            .addConverterFactory(GsonConverterFactory.create())
-            .build()
+    val json: Json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+    }
+
+    val httpClient: HttpClient by lazy {
+        HttpClient {
+            expectSuccess = true
+
+            install(ContentNegotiation) {
+                json(json)
+            }
+
+            install(HttpTimeout) {
+                connectTimeoutMillis = 10_000L
+                requestTimeoutMillis = 15_000L
+                socketTimeoutMillis = 15_000L
+            }
+        }
     }
 
     val gitHubClient: GitHubClient by lazy {
-        retrofits("https://github.com/").create(GitHubClient::class.java)
-    }
-
-    val gitHubApiClient: GitHubClient by lazy {
-        retrofits("https://api.github.com/").create(GitHubClient::class.java)
+        GitHubClient(client = httpClient, json = json)
     }
 
     val startLogin: (UriHandler) -> Unit = { uriHandler ->
@@ -66,7 +77,7 @@ object Api {
                 clientId = BuildConfig.CLIENT_ID,
                 clientSecret = BuildConfig.CLIENT_SECRET,
                 code = code
-            ).awaitResult().onSuccess { accessToken ->
+            ).onSuccess { accessToken ->
                 withContext(Dispatchers.Main) {
                     onSuccess(accessToken)
                 }
@@ -84,9 +95,9 @@ object Api {
         onFailure: suspend CoroutineScope.(Throwable) -> Unit = {}
     ) {
         withContext(Dispatchers.IO) {
-            gitHubApiClient.getUserInfo(
+            gitHubClient.getUserInfo(
                 token = "Bearer $token"
-            ).awaitResult().onSuccess { user ->
+            ).onSuccess { user ->
                 withContext(Dispatchers.Main) {
                     onSuccess(user)
                 }
@@ -98,12 +109,12 @@ object Api {
         }
     }
 
-    val saveUser: (UserInfo) -> Unit = { userInfo ->
+    val saveUser: (UserInfo) -> Unit = { (val user, val accessToken) ->
         encryptedPrefs.edit(commit = true) {
-            putString(KEY_GIT_USER_INFO, Gson().toJson(userInfo.user))
+            putString(KEY_GIT_USER_INFO, json.encodeToString(user))
             putString(
-                "$KEY_GIT_USER_ACCESS_TOKEN${userInfo.user.username}",
-                Gson().toJson(userInfo.accessToken)
+                "$KEY_GIT_USER_ACCESS_TOKEN${user.username}",
+                json.encodeToString(accessToken)
             )
         }
     }
@@ -117,7 +128,7 @@ object Api {
 
     val getUserInfo = {
         val userJson = encryptedPrefs.getString(KEY_GIT_USER_INFO, null)
-        val user = userJson?.let { Gson().fromJson(it, User::class.java) }
+        val user = userJson?.let { json.decodeFromString<User>(it) }
 
         if (user.isNotNull()) UserInfo(user!!, getUserAccessToken(user)) else null
     }
@@ -125,7 +136,7 @@ object Api {
     val getUserAccessToken: (User) -> AccessToken = { user ->
         val accessTokenJson =
             encryptedPrefs.getString("$KEY_GIT_USER_ACCESS_TOKEN${user.username}", "")
-        Gson().fromJson(accessTokenJson, AccessToken::class.java)
+        json.decodeFromString<AccessToken>(accessTokenJson.orEmpty())
     }
 }
 

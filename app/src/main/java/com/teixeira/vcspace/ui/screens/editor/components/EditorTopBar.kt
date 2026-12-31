@@ -97,9 +97,11 @@ import com.vcspace.plugins.event.CursorChangedEvent
 import com.vcspace.plugins.event.TextChangeEvent
 import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.KeyBindingEvent
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import org.greenrobot.eventbus.EventBus
 import java.nio.file.Files
@@ -202,12 +204,7 @@ fun EditorTopBar(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_DESTROY) {
-                server?.let {
-                    if (it.isAlive || it.wasStarted()) {
-                        it.closeAllConnections()
-                        it.stop()
-                    }
-                }
+                server?.stop()
             }
         }
 
@@ -244,49 +241,47 @@ fun EditorTopBar(
             }
         },
         actions = {
-            AnimatedVisibility(
-                visible = isFileRunnable(selectedFile?.file)
-            ) {
+            AnimatedVisibility(visible = isFileRunnable(selectedFile?.file)) {
                 Tooltip(stringResource(id = strings.execute)) {
                     IconButton(
                         onClick = {
                             when (selectedFile?.file?.extension) {
                                 "html", "htm" -> {
                                     selectedFile.file.parent?.let { directory ->
-                                        server?.let {
-                                            if (it.isAlive || it.wasStarted()) {
-                                                it.closeAllConnections()
-                                                it.stop()
-                                            }
-                                        }
+                                        scope.launch {
+                                            runCatching {
+                                                server?.stop()
 
-                                        server = LocalHttpServer(directory)
+                                                val newServer = LocalHttpServer(directory)
+                                                newServer.start(wait = false)
+                                                server = newServer
 
-                                        runCatching {
-                                            server.start()
-                                            val assignedPort = server.assignedPort
-                                            ToastUtils.showLong("Server started on http://localhost:$assignedPort")
+                                                val assignedPort = newServer.assignedPort()
+                                                ToastUtils.showLong("Server started on http://localhost:$assignedPort")
 
-                                            val customTabs = CustomTabsIntent.Builder()
-                                                .setShowTitle(true)
-                                                .setShareState(CustomTabsIntent.SHARE_STATE_OFF)
-                                                .build()
+                                                val customTabs = CustomTabsIntent.Builder()
+                                                    .setShowTitle(true)
+                                                    .setShareState(CustomTabsIntent.SHARE_STATE_OFF)
+                                                    .build()
 
-                                            customTabs.launchUrl(
-                                                context,
-                                                "http://localhost:$assignedPort/${selectedFile.file.name}".toUri()
-                                            )
-                                        }.onFailure {
-                                            Log.e(
-                                                "ServerError",
-                                                "Failed to start server: ${it.message}"
-                                            )
-                                            ToastUtils.showLong(
-                                                res.getString(
-                                                    R.string.failed_to_start_server,
-                                                    it.message
+                                                customTabs.launchUrl(
+                                                    context,
+                                                    "http://localhost:$assignedPort/${selectedFile.file.name}".toUri()
                                                 )
-                                            )
+                                            }.onFailure {
+                                                if (it is CancellationException) ensureActive()
+
+                                                Log.e(
+                                                    "ServerError",
+                                                    "Failed to start server: ${it.message}"
+                                                )
+                                                ToastUtils.showLong(
+                                                    res.getString(
+                                                        R.string.failed_to_start_server,
+                                                        it.message
+                                                    )
+                                                )
+                                            }
                                         }
                                     }
                                 }

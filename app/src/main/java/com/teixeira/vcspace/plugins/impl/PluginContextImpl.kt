@@ -40,6 +40,7 @@ import com.teixeira.vcspace.core.PanelManager
 import com.teixeira.vcspace.core.components.DraggableFloatingPanel
 import com.teixeira.vcspace.editor.VCSpaceEditor
 import com.teixeira.vcspace.file.wrapFile
+import com.teixeira.vcspace.github.auth.Api
 import com.teixeira.vcspace.keyboard.CommandPaletteManager
 import com.teixeira.vcspace.keyboard.model.Command
 import com.teixeira.vcspace.plugins.DialogManager
@@ -60,10 +61,12 @@ import com.vcspace.plugins.panel.ComposeFactory
 import com.vcspace.plugins.panel.Panel
 import com.vcspace.plugins.panel.ViewFactory
 import com.vcspace.plugins.panel.ViewUpdater
+import io.ktor.client.request.get
+import io.ktor.client.statement.bodyAsText
+import io.ktor.util.toMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import okhttp3.OkHttpClient
-import okhttp3.Request
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -209,18 +212,14 @@ class PluginContextImpl(
         CommandPaletteManager.instance.addShortcut(keyBinding) { action.run() }
     }
 
-    override fun httpGet(url: String): HttpResponse {
-        val client = OkHttpClient()
-        val request = Request.Builder().url(url).build()
-
-        return try {
-            client.newCall(request).execute().use { response ->
-                HttpResponse(
-                    statusCode = response.code,
-                    headers = response.headers.toMultimap(),
-                    body = response.body.string()
-                )
-            }
+    override suspend fun httpGet(url: String): HttpResponse = withContext(Dispatchers.IO) {
+        try {
+            val response = Api.httpClient.get(url)
+            HttpResponse(
+                statusCode = response.status.value,
+                headers = response.headers.toMap(),
+                body = response.bodyAsText()
+            )
         } catch (e: IOException) {
             HttpResponse(
                 statusCode = -1,

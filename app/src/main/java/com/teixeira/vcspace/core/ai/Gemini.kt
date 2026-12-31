@@ -20,45 +20,59 @@ import com.teixeira.vcspace.KEY_GEMINI_API_KEY
 import com.teixeira.vcspace.app.BaseApplication
 import com.teixeira.vcspace.preferences.encryptedPrefs
 import com.teixeira.vcspace.resources.R
+import io.ktor.client.HttpClient
+import io.ktor.client.call.body
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.defaultRequest
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.parameter
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
+import io.ktor.http.isSuccess
+import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import okhttp3.Call
-import okhttp3.Callback
-import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import okhttp3.Response
 import java.io.IOException
-import java.util.concurrent.TimeUnit
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 object Gemini {
 
     private const val BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
     private const val API_KEY_HEADER = "x-goog-api-key"
     private const val FALLBACK_MODEL = "gemini-flash-latest"
-    private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
-    private val json = Json {
+    private val jsonConfig = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
         explicitNulls = false
     }
 
-    private val httpClient: OkHttpClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(120, TimeUnit.SECONDS)
-            .writeTimeout(60, TimeUnit.SECONDS)
-            .build()
+    private val httpClient: HttpClient by lazy {
+        HttpClient(CIO) {
+            install(HttpTimeout) {
+                connectTimeoutMillis = 30_000
+                socketTimeoutMillis = 120_000
+                requestTimeoutMillis = 120_000
+            }
+            install(ContentNegotiation) {
+                json(jsonConfig)
+            }
+            defaultRequest {
+                url(BASE_URL)
+                contentType(ContentType.Application.Json)
+            }
+        }
     }
 
     private val cacheLock = Any()
@@ -153,38 +167,24 @@ object Gemini {
         return currentKey
     }
 
-    private suspend fun executeRequest(request: Request): String =
-        suspendCancellableCoroutine { continuation ->
-            val call = httpClient.newCall(request)
-            continuation.invokeOnCancellation { call.cancel() }
-            call.enqueue(object : Callback {
-                override fun onFailure(call: Call, e: IOException) {
-                    if (continuation.isActive) {
-                        continuation.resumeWithException(e)
-                    }
-                }
-
-                override fun onResponse(call: Call, response: Response) {
-                    response.use { res ->
-                        val body = res.body.string()
-                        if (!res.isSuccessful) {
-                            val apiMessage = runCatching {
-                                json.decodeFromString<GeminiErrorResponse>(body).error?.message
-                            }.getOrNull()
-                            val message = apiMessage
-                                ?: "Gemini API request failed (${res.code} ${res.message})"
-                            if (continuation.isActive) {
-                                continuation.resumeWithException(IOException(message))
-                            }
-                            return
-                        }
-                        if (continuation.isActive) {
-                            continuation.resume(body)
-                        }
-                    }
-                }
-            })
+    private suspend inline fun <reified T> executeRequest(
+        crossinline block: suspend HttpClient.() -> HttpResponse
+    ): T {
+        val response = httpClient.block()
+        if (!response.status.isSuccess()) {
+            val errorBody = response.bodyAsText()
+            val apiMessage = try {
+                jsonConfig.decodeFromString<GeminiErrorResponse>(errorBody).error?.message
+            } catch (_: Exception) {
+                currentCoroutineContext().ensureActive()
+                null
+            }
+            val message = apiMessage
+                ?: "Gemini API request failed (${response.status.value} ${response.status.description})"
+            throw IOException(message)
         }
+        return response.body()
+    }
 
     suspend fun resolveBestModel(forceRefresh: Boolean = false): String {
         requireApiKey()
@@ -231,20 +231,15 @@ object Gemini {
         var pageToken: String? = null
 
         do {
-            val urlBuilder = "$BASE_URL/models".toHttpUrl().newBuilder()
-                .addQueryParameter("pageSize", "100")
-            if (pageToken != null) {
-                urlBuilder.addQueryParameter("pageToken", pageToken)
+            val (models, nextPageToken) = executeRequest<ListModelsResponse>() {
+                get("models") {
+                    header(API_KEY_HEADER, apiKey)
+                    parameter("pageSize", 100)
+                    if (pageToken != null) {
+                        parameter("pageToken", pageToken)
+                    }
+                }
             }
-
-            val request = Request.Builder()
-                .url(urlBuilder.build())
-                .header(API_KEY_HEADER, apiKey)
-                .get()
-                .build()
-
-            val body = executeRequest(request)
-            (val models, val nextPageToken) = json.decodeFromString<ListModelsResponse>(body)
 
             allModels += models.mapNotNull { it.name?.removePrefix("models/") }
             pageToken = nextPageToken?.takeIf { it.isNotBlank() }
@@ -272,15 +267,13 @@ object Gemini {
                 safetySettings = defaultSafetySettings,
                 generationConfig = config,
             )
-            val requestBody = json.encodeToString(payload).toRequestBody(JSON_MEDIA_TYPE)
-            val request = Request.Builder()
-                .url("$BASE_URL/models/$targetModel:generateContent")
-                .header(API_KEY_HEADER, apiKey)
-                .post(requestBody)
-                .build()
 
-            val responseBody = executeRequest(request)
-            val response = json.decodeFromString<GenerateContentResponse>(responseBody)
+            val response = executeRequest<GenerateContentResponse> {
+                post("models/$targetModel:generateContent") {
+                    header(API_KEY_HEADER, apiKey)
+                    setBody(payload)
+                }
+            }
             Result.success(response)
         } catch (e: Exception) {
             ensureActive()

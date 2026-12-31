@@ -44,8 +44,6 @@ dependencies {
     implementation(libs.org.eclipse.lsp4j)
     implementation(libs.org.eclipse.lsp4j.jsonrpc)
 
-    implementation(libs.google.guava)
     implementation(libs.common.eventbus)
     implementation(libs.common.utilcode)
-    implementation(libs.common.jsoup)
 }

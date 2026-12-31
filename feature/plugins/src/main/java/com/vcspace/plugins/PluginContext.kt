@@ -257,5 +257,5 @@ interface PluginContext {
     /**
      * Performs an HTTP GET request to the specified URL.
      */
-    fun httpGet(url: String): HttpResponse
+    suspend fun httpGet(url: String): HttpResponse
 }

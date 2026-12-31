@@ -15,54 +15,79 @@
 
 package com.teixeira.vcspace.webserver
 
-import fi.iki.elonen.NanoHTTPD
+import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.cio.CIO
+import io.ktor.server.cio.CIOApplicationEngine
+import io.ktor.server.engine.EmbeddedServer
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.request.path
+import io.ktor.server.response.respondFile
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.get
+import io.ktor.server.routing.routing
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
 import java.io.File
-import java.io.IOException
 
 class LocalHttpServer(
     private val directory: String,
-    port: Int = 0,
-    private val serve: ((File, IHTTPSession) -> Response?)? = null
-) : NanoHTTPD(port) {
-    val assignedPort: Int
-        get() = listeningPort
+    private val port: Int = 0,
+    private val serve: (suspend (File, ApplicationCall) -> Boolean)? = null
+) {
+    private var server: EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration>? = null
 
-    override fun serve(session: IHTTPSession): Response {
-        val requestedUri = session.uri
-        val file = if (requestedUri == "/") {
-            File(directory, "index.html").normalize()
-        } else {
-            File(directory, requestedUri).normalize()
-        }
+    val isAlive: Boolean
+        get() = server != null
 
-        if (serve != null) {
-            val response = serve.invoke(file, session)
-            if (response != null) {
-                return response
+    suspend fun assignedPort(): Int {
+        return server?.engine?.resolvedConnectors()?.firstOrNull()?.port ?: port
+    }
+
+    fun start(wait: Boolean = false) {
+        if (server != null) return
+
+        val baseDir = File(directory).canonicalFile
+
+        server = embeddedServer(CIO, port = port) {
+            routing {
+                get("{...}") {
+                    val requestedUri = call.request.path()
+                    val relativePath = requestedUri.trimStart('/')
+                    val file = if (relativePath.isEmpty()) {
+                        File(baseDir, "index.html")
+                    } else {
+                        File(baseDir, relativePath)
+                    }.canonicalFile
+
+                    if (serve != null && serve(file, call)) {
+                        return@get
+                    }
+
+                    if (!file.exists() && !file.isFile && !file.path.startsWith(baseDir.path)) {
+                        call.respondText("404 Not Found", ContentType.Text.Plain, HttpStatusCode.NotFound)
+                        return@get
+                    }
+
+                    try {
+                        call.respondFile(file)
+                    } catch (e: Exception) {
+                        if (e is CancellationException) ensureActive()
+
+                        call.respondText(
+                            "500 Internal Server Error",
+                            ContentType.Text.Plain,
+                            HttpStatusCode.InternalServerError
+                        )
+                    }
+                }
             }
-        }
+        }.start(wait = wait)
+    }
 
-        if (
-            !file.exists() ||
-            !file.isFile ||
-            !file.canonicalPath.startsWith(File(directory).canonicalPath)
-        ) {
-            return newFixedLengthResponse(
-                Response.Status.NOT_FOUND,
-                MIME_PLAINTEXT,
-                "404 Not Found"
-            )
-        }
-
-        return try {
-            val mimeType = getMimeTypeForFile(file.absolutePath)
-            newFixedLengthResponse(Response.Status.OK, mimeType, file.inputStream(), file.length())
-        } catch (e: IOException) {
-            newFixedLengthResponse(
-                Response.Status.INTERNAL_ERROR,
-                MIME_PLAINTEXT,
-                "500 Internal Server Error"
-            )
-        }
+    fun stop(gracePeriodMillis: Long = 100, timeoutMillis: Long = 500) {
+        server?.stop(gracePeriodMillis, timeoutMillis)
+        server = null
     }
 }
