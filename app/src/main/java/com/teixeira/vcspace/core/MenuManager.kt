@@ -108,6 +108,8 @@ class MenuManager private constructor() {
     }
 
     internal fun loadDefaultFileMenu(context: Context, onClick: (MenuItem) -> Unit) {
+        // This manager outlives the activity, so drop the items added before it was recreated.
+        _fileMenuItems.clear()
         _fileMenuItems.addAll(
             listOf(
                 MenuItem(
