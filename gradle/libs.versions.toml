@@ -1,5 +1,5 @@
 [versions]
-agp = "9.6.0-rc01"
+agp = "9.6.0-rc02"
 kotlin = "2.5.0"
 
 annotation = "1.11.0"
